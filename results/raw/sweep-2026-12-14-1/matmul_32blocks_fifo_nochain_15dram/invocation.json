@@ -1,0 +1,23 @@
+{
+  "benchmark": "matmul",
+  "id": "matmul_32blocks_fifo_nochain_15dram",
+  "argv": [
+    "/home/jared/elec554/simulator/mpact-riscv/bazel-bin/riscv/rv32g_sim",
+    "--swcache_blocks=32",
+    "--swcache_policy=fifo",
+    "--swcache_chain=false",
+    "--swcache_lookup_cycles=40",
+    "--swcache_dram_cycles=15",
+    "--swcache_install_cycles=2",
+    "--swcache_invalidate_cycles=24",
+    "--exit_on_tohost",
+    "--output_dir=/home/jared/elec554/results/raw/sweep-2026-12-14-1/matmul_32blocks_fifo_nochain_15dram",
+    "/home/jared/elec554/benchmarks/matmul.elf"
+  ],
+  "elf_sha256": "0a43487dca16a629ec5a2d325d5ae97fcf35a82cca0b200021cb79bfd86f9bf0",
+  "expected_checksum": 4200,
+  "exit_status": 0,
+  "stdout": "",
+  "stderr": "Starting simulation\nPASS\nSimulation done: 0.0 sec\n\n",
+  "input_id": "constant-array/default"
+}

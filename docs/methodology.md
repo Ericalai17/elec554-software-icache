@@ -13,8 +13,8 @@ Model a software-managed instruction-block cache in MPACT-RiscV RV32, not native
 ## Artifact/figure index
 | Report item | Source data | Reproduction command | Status |
 | --- | --- | --- | --- |
-| Baseline table | `results/raw/` | To be recorded | Pending |
-| Cycles/lookup/miss figures | `results/raw/` and `results/figures/` | To be recorded | Pending |
-| Sensitivity/cost table | `results/raw/` | To be recorded | Pending |
+| Baseline table | `results/raw/baseline/manifest.json`, `<bench>.proto` | `RISCV_GCC=... bash benchmarks/build.sh`; `rv32g_sim --exit_on_tohost --output_dir=results/raw/baseline benchmarks/<bench>.elf` | 4/4 PASS |
+| Cycles/lookup/miss/link/invalidation figures | `results/raw/sweep-2026-12-14-1/summary.csv`, `results/figures/*.pdf` | `.venv/bin/python preprocessing/plot_results.py results/raw/sweep-2026-12-14-1/summary.csv --figures results/figures --dram-cost 20` | Generated |
+| Sensitivity/cost table | `results/raw/sweep-2026-12-14-1/summary.csv`, per-case `invocation.json`, `*.proto`, `*.swcache.json` | `.venv/bin/python preprocessing/run_sweep.py --out results/raw/sweep-2026-12-14-1 --capacities 2 8 32 --dram-costs 15 20 --lookup-cost 40 --install-cost 2 --invalidate-cost 24` | 96 PASS |
 
 After each run append a corresponding `docs/project-log.md` entry; preserve failures and regenerate aggregate outputs rather than editing raw files.

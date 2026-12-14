@@ -1,0 +1,28 @@
+{
+  "timestamp_utc": "2026-12-14T18:18:30.151228+00:00",
+  "project_commit": "bcc8dd25e053c6e1df78e327a1416eb32e30e54a",
+  "upstream_commit": "f221ddf1b7b7c9b12cf01a46c47e309efd871ac3",
+  "bazel": "8.6.0",
+  "cross_compiler": "riscv64-unknown-elf-gcc 14.2.0+19",
+  "python": "3.13.3",
+  "command": "preprocessing/run_sweep.py",
+  "capacities_blocks": [
+    2,
+    8,
+    32
+  ],
+  "dram_costs": [
+    15,
+    20
+  ],
+  "lookup_cost": 40,
+  "install_cost": 2,
+  "invalidate_cost": 24,
+  "native_icache": "disabled",
+  "input_ids": {
+    "matmul": "constant-array/default",
+    "qsort": "constant-array/default",
+    "fib": "constant-array/default",
+    "fsm": "constant-array/default"
+  }
+}
