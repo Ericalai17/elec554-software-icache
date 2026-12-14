@@ -1,5 +1,7 @@
 # Software-managed instruction cache (RV32 prototype)
 
+**Phase II in progress:** `plans/riscv-binary-preprocessing.md` specifies the user-approved executable RV32 ELF preprocessor and resident cache runtime. The implementation and `report/main.pdf` below currently document **Phase I's metadata-only cost model**; they must not be cited as evidence of physical binary rewriting.
+
 Reproducible **simulator-level model** of software instruction caching using Google's MPACT-RiscV. This is not executable-instruction back-patching or a literal MIPS replication. Source material, plan and rubric live at repository root; see `docs/methodology.md` and the append-only `docs/project-log.md` for experiment provenance.
 
 ## Layout

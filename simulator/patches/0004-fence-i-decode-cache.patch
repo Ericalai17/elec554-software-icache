@@ -1,0 +1,76 @@
+diff --git a/riscv/riscv_state.cc b/riscv/riscv_state.cc
+index 3fcf9fb..179fa3f 100644
+--- a/riscv/riscv_state.cc
++++ b/riscv/riscv_state.cc
+@@ -589,7 +589,10 @@ void RiscVState::Fence(const Instruction* inst, int fm, int predecessor,
+ }
+ 
+ void RiscVState::FenceI(const Instruction* inst) {
+-  // TODO: Add instruction fence operation when needed.
++  // RiscVTop invalidates its decoded-instruction cache after this instruction
++  // retires, before fetching the next instruction. This is essential for code
++  // copied or patched in a software-managed instruction memory.
++  fence_i_pending_ = true;
+ }
+ 
+ void RiscVState::ECall(const Instruction* inst) {
+diff --git a/riscv/riscv_state.h b/riscv/riscv_state.h
+index 9782702..6172b6d 100644
+--- a/riscv/riscv_state.h
++++ b/riscv/riscv_state.h
+@@ -298,8 +298,14 @@ class RiscVState : public ArchState {
+   // Called by the fence instruction semantic function to signal a fence
+   // operation.
+   void Fence(const Instruction* inst, int fm, int predecessor, int successor);
+-  // Synchronize instruction and data streams.
++  // Synchronize instruction and data streams. The decoded instruction currently
++  // executing cannot be released until it has retired, so defer invalidation.
+   void FenceI(const Instruction* inst);
++  bool TakeFenceIPending() {
++    bool pending = fence_i_pending_;
++    fence_i_pending_ = false;
++    return pending;
++  }
+   // System call.
+   void ECall(const Instruction* inst);
+   // Breakpoint.
+@@ -471,6 +477,7 @@ class RiscVState : public ArchState {
+   PrivilegeMode privilege_mode_ = PrivilegeMode::kMachine;
+   // Flag set on branch instructions.
+   bool branch_ = false;
++  bool fence_i_pending_ = false;
+   RiscVIalign ialign_ = RiscVIalign::kAuto;
+ 
+   // Handles to frequently used CSRs.
+
+diff --git a/riscv/riscv_top.cc b/riscv/riscv_top.cc
+--- a/riscv/riscv_top.cc
++++ b/riscv/riscv_top.cc
+@@ -295,6 +295,9 @@
+   counter_opcode_[real_inst->opcode()].Increment(1);
+   counter_num_instructions_.Increment(1);
+   real_inst->DecRef();
++  // A FENCE.I retires before invalidating decoded code; do not release the
++  // instruction while ExecuteInstruction is still using it.
++  if (state_->TakeFenceIPending()) rv_decode_cache_->InvalidateAll();
+   // Re-enable the breakpoint.
+   (void)rv_action_point_manager_->ap_memory_interface()
+       ->WriteBreakpointInstruction(bpt_pc);
+@@ -378,6 +381,8 @@
+     // Update counters.
+     counter_opcode_[inst->opcode()].Increment(1);
+     counter_num_instructions_.Increment(1);
++    // Newly copied/modified SRAM instructions must be decoded on next fetch.
++    if (state_->TakeFenceIPending()) rv_decode_cache_->InvalidateAll();
+     // Get the next pc value.
+     auto pc_val = state_->pc_operand()->AsUint64(0);
+     const bool taken = state_->branch();
+@@ -490,6 +495,8 @@
+       // Update counters.
+       counter_opcode_[inst->opcode()].Increment(1);
+       counter_num_instructions_.Increment(1);
++      // The current instruction has retired; discard any stale cached decode.
++      if (state_->TakeFenceIPending()) rv_decode_cache_->InvalidateAll();
+       // Get the next pc value.
+       uint64_t pc_val = pc_operand->AsUint64(0);
+       const bool taken = state_->branch();
