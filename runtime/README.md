@@ -29,10 +29,12 @@ An interrupted build leaves its directory for diagnosis rather than overwriting 
   startup instructions establish its original stack/global pointer; their AUIPC
   address materializations are rebased by P1. Original executable `.text` bytes
   are **not** installed at their original virtual addresses.
-- Resident manager/constant block images/tables/stacks start at `0x81000000`;
-  32-byte executable slots start at `0x82000000`. This prototype accepts only
+- Resident manager/tables/stacks start at `0x81000000`; 32-byte executable slots
+  start at `0x82000000`. Volatile backing instruction images occupy a separate
+  `.backing` section at `0x83000000`, so code-copy traffic can be measured. This prototype accepts only
   audited applications in `0x80000000..0x80feffff`; stack placement must also be
-  audited. There is no hardware memory-protection or latency distinction here.
+  audited. There is no enforced hardware memory protection. The optional
+  additive timing model distinguishes these regions without changing execution.
 - Every application exit is an actual machine-mode `ebreak` trap. Entry assembly
   switches stacks using `mscratch`, saves all integer registers in a 128-byte
   frame, and calls C. The C dispatcher identifies the current block and exit
@@ -56,5 +58,7 @@ An interrupted build leaves its directory for diagnosis rather than overwriting 
 by the simulator**. Simulator `.proto` native instruction/cycle counts include
 all executed loader/trap/lookup overhead. They are not hardware SRAM/DRAM timing
 measurements. The superseded metadata-only observer has been removed. Chaining
-and reverse-link invalidation remain pending. `report/main.pdf` describes the
-current implementation/results without claiming those optimizations.
+and reverse-link invalidation remain pending. See `simulator/TIMING.md` for
+actual fetch/copy counters, estimated stalls and total resident memory accounting.
+The separate backing layout changed generated instructions; old checkpoint
+counts must not be silently mixed with the new timing-study counts.

@@ -17,7 +17,10 @@ provide GCC compatibility (floating-point flags/inline assembly); integer-only
 RV32IM workloads do not validate edge-case FP equivalence with Clang.
 `0004-fence-i-decode-cache.patch` now applies directly without the removed
 Phase I observer patch. Its numbering is retained for historical references.
-The observer, model flags, sidecar output and model tests have been removed.
+The obsolete residency observer and its tests/flags have been removed.
+`0005-fetch-timing.patch` independently observes actual fetches and scalar accesses
+for the optional address-based timing study; it exports estimates separately from
+native statistics. See `TIMING.md` for modes, formulas, validation and limits.
 
 When reusing an old modified checkout, move it aside and bootstrap a clean
 checkout. Bootstrap checks patch application but does not discard or reconcile

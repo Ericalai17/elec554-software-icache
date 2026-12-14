@@ -15,14 +15,14 @@ python3 -m unittest discover -s preprocessing/tests -v
 
 **Restriction/failure policy:** linked little-endian ELF32 `ET_EXEC`, uncompressed RV32IM, exactly one aligned executable `.text`, symbols/branch targets aligned within `.text`, initialized allocated data preserved at original VMAs (aligned absolute words pointing into `.text` become CFG leaders), no remaining ELF relocation sections, no unsupported system/CSR/AMO/compressed instructions or out-of-text transfers. AUIPC is accepted only as adjacent `auipc rd,imm; addi rd,rd,imm` with no entry into the ADDI; both words are rebased into an absolute LUI+ADDI materialization, preserving the 32-bit result in any physical slot. Standalone AUIPC, unsupported PC-relative instruction forms and out-of-range or unaligned code pointers are rejected. Data containing **relative** code pointers cannot always be recognized in stripped post-link ELF; callers must not feed relative jump tables or hidden code pointers without relocation metadata or explicit auditing. The current FSM table contains absolute `.text` addresses, so all eight become CFG entries. `jalr rd,imm(rs1)` with `rd==rs1!=0` is rejected because preloading the virtual link would destroy its target. The four current benchmark ELFs can be transformed; this is not a claim they run under a manager. The manager must reject indirect targets that are not block entries. Dynamic code generation, exceptions/interrupts within cache blocks, arbitrary hidden code pointers, and address-dependent instruction/data semantics are not implemented. The strictness is intentional: **do not** claim an executable transformed ELF on these artifacts.
 
-## P2 executable resident FIFO manager
+## Executable resident FIFO manager
 
 `python3 preprocessing/build_runtime.py benchmarks/fib.elf --out /tmp/fib-runtime --capacity 2`
 packages these images with a real resident RV32 manager. Run the resulting
 `runtime.elf` using MPACT-RiscV `--exit_on_tohost --output_dir=/tmp/fib-runtime`.
 See [`runtime/README.md`](../runtime/README.md) for the memory layout, trap/register
-invariants, dependencies and limits. P1 output alone remains non-executable;
-P2 is executable but does **not** implement direct chaining yet.
+invariants, dependencies and limits. Standalone block images remain non-executable; the packaged runtime is
+executable but does **not** implement direct chaining yet.
 
 `python3 preprocessing/run_runtime.py` captures a new immutable directory with
 four workloads × capacities 1, 2, 8, plus four original-ELF baseline controls.
@@ -31,3 +31,9 @@ Compact reference outcomes/counters and tool/source versions are tracked in
 `results/reference/runtime/`. Full runtime captures stay local and ignored.
 The old metadata-only sweep, plotter, dependency files and results were removed;
 current Python tools use only the standard library.
+
+`python3 preprocessing/run_fetch_study.py --out results/raw/runtime-fetch-NEW-ID`
+compares original uncached fetch, the real runtime with external backing images,
+and modeled hardware caches. It records actual accesses once and analytically
+reprices their fixed counts over declared latencies; this does not alter native
+counters. See `simulator/TIMING.md` and `results/reference/fetch-timing/`.
