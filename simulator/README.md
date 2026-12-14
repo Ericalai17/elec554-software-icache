@@ -10,7 +10,7 @@ git clone https://github.com/google/mpact-riscv.git simulator/mpact-riscv
 git -C simulator/mpact-riscv checkout f221ddf1b7b7c9b12cf01a46c47e309efd871ac3
 # Apply tracked patches in lexical order when present:
 for p in simulator/patches/*.patch; do [ -f "$p" ] && git -C simulator/mpact-riscv apply "$(realpath "$p")"; done
-(cd simulator/mpact-riscv && bazel build //riscv:rv32g_sim && bazel test //riscv:all)
+(cd simulator/mpact-riscv && CC=/usr/bin/gcc bazel build --repo_env=CC=/usr/bin/gcc //riscv:rv32g_sim && CC=/usr/bin/gcc bazel test --repo_env=CC=/usr/bin/gcc //riscv/test:riscv_top_test //riscv/test:riscv32_decoder_test //riscv/test:riscv_i_instructions_test)
 ```
 
-Build targets and dependency versions must be verified against the pinned checkout; any changed command should be added here and logged in `docs/project-log.md`. `--icache` enables the upstream cache model and must remain unset for the independent software-cache experiment. Generated simulator counter exports should be saved under `results/raw/`.
+The pinned checkout requests Bazel 8.6.0 via `.bazelversion` and MPACT-Sim module 1.0.3 via `MODULE.bazel`. GCC 14 needs compatibility patches: replace Clang-only `-ffp-model=strict` with `-frounding-math -ffp-contract=off`, and remove redundant inline-assembly output constraints on x86. These changes may differ in edge-case floating-point behavior from a Clang build; benchmarks use integer RV32IM only. `bazel test //riscv:all` has no tests at that label; use the three focused test labels above (all passed on Ubuntu 25.04). Any changed command should be logged in `docs/project-log.md`. `--icache` enables the upstream cache model and must remain unset for the independent software-cache experiment. Generated simulator counter exports should be saved under `results/raw/`.

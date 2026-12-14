@@ -1,0 +1,92 @@
+diff --git a/riscv/BUILD b/riscv/BUILD
+index 8190f50..76d4a3f 100644
+--- a/riscv/BUILD
++++ b/riscv/BUILD
+@@ -150,11 +150,13 @@ cc_library(
+     copts = select({
+         "darwin_arm64_cpu": [
+             "-O3",
+-            "-ffp-model=strict",
++            "-frounding-math",
++            "-ffp-contract=off",
+         ],
+         "//conditions:default": [
+             "-O3",
+-            "-ffp-model=strict",
++            "-frounding-math",
++            "-ffp-contract=off",
+             "-fprotect-parens",
+         ],
+     }),
+@@ -193,11 +195,13 @@ cc_library(
+     copts = select({
+         "darwin_arm64_cpu": [
+             "-O3",
+-            "-ffp-model=strict",
++            "-frounding-math",
++            "-ffp-contract=off",
+         ],
+         "//conditions:default": [
+             "-O3",
+-            "-ffp-model=strict",
++            "-frounding-math",
++            "-ffp-contract=off",
+             "-fprotect-parens",
+         ],
+     }),
+@@ -226,7 +230,8 @@ cc_library(
+     ],
+     copts = [
+         "-O3",
+-        "-ffp-model=strict",
++        "-frounding-math",
++            "-ffp-contract=off",
+     ],
+     deps = [
+         ":riscv_g",
+@@ -267,11 +272,13 @@ cc_library(
+     copts = select({
+         "darwin_arm64_cpu": [
+             "-O3",
+-            "-ffp-model=strict",
++            "-frounding-math",
++            "-ffp-contract=off",
+         ],
+         "//conditions:default": [
+             "-O3",
+-            "-ffp-model=strict",
++            "-frounding-math",
++            "-ffp-contract=off",
+             "-fprotect-parens",
+         ],
+     }),
+@@ -314,7 +321,8 @@ cc_library(
+     ],
+     copts = [
+         "-O3",
+-        "-ffp-model=strict",
++        "-frounding-math",
++            "-ffp-contract=off",
+     ],
+     deps = [
+         ":riscv_g",
+@@ -338,7 +346,8 @@ cc_library(
+     ],
+     copts = [
+         "-O3",
+-        "-ffp-model=strict",
++        "-frounding-math",
++            "-ffp-contract=off",
+     ],
+     deps = [
+         ":riscv_state",
+@@ -359,7 +368,8 @@ cc_library(
+         "riscv_zfh_instructions.h",
+     ],
+     copts = [
+-        "-ffp-model=strict",
++        "-frounding-math",
++            "-ffp-contract=off",
+         "-O3",
+     ],
+     deps = [

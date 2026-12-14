@@ -1,0 +1,16 @@
+{
+  "upstream_commit": "f221ddf1b7b7c9b12cf01a46c47e309efd871ac3",
+  "mpact_sim_bazel_dependency": "1.0.3",
+  "bazel_version": "8.6.0",
+  "host_compiler": "GCC 14.2.0",
+  "cross_compiler": "riscv64-unknown-elf-gcc 14.2.0+19",
+  "isa": "rv32im/ilp32 (no compressed instructions)",
+  "simulator_flags": "--exit_on_tohost --output_dir=results/raw/baseline, native icache disabled",
+  "benchmark_flags": "-march=rv32im -mabi=ilp32 -O1 -ffreestanding -nostdlib -fno-builtin -fno-pic -msmall-data-limit=0 -Wl,-T,benchmarks/link.ld",
+  "benchmarks": {
+    "matmul": {"sha256": "0a43487dca16a629ec5a2d325d5ae97fcf35a82cca0b200021cb79bfd86f9bf0", "expected": 4200, "pass": true, "instructions": 744, "cycles": 744},
+    "qsort": {"sha256": "9020242a06259dd002d3d2340d669befc9b7618e72fc0c23f6503fa40b85d000", "expected": 1352992780, "pass": true, "instructions": 2016, "cycles": 2016},
+    "fib": {"sha256": "579b4cfceac30627a189496499445cbe5e4a98ceaf552d2f98ace2f2a60eed8c", "expected": 864, "pass": true, "instructions": 39094, "cycles": 39094},
+    "fsm": {"sha256": "ee8274391982fe18706a600da2897a4d8a62a28bfa03dc530039a8dad10da554", "expected": 2682535683, "pass": true, "instructions": 2258, "cycles": 2258}
+  }
+}

@@ -1,0 +1,58 @@
+diff --git a/riscv/riscv_fp_host_x86.cc b/riscv/riscv_fp_host_x86.cc
+index cb5ba50..65f27dd 100644
+--- a/riscv/riscv_fp_host_x86.cc
++++ b/riscv/riscv_fp_host_x86.cc
+@@ -209,7 +209,7 @@ ScopedFPStatus::ScopedFPStatus(HostFloatingPointInterface* fp_interface)
+   // The host processor status is saved in cpu_fp_status_.
+   uint32_t sim_status = 0;
+   asm volatile("stmxcsr %0\n"  // NOLINT(google3-runtime-inline-assembly)
+-               : "=m"(cpu_fp_status_), "+X"(sim_status));
++               : "=m"(cpu_fp_status_));
+   auto* host_fp_interface =
+       static_cast<X86FloatingPointInterface*>(fp_interface_);
+   // Get the translated version of the simulated RiscV status.
+@@ -228,7 +228,7 @@ ScopedFPStatus::ScopedFPStatus(HostFloatingPointInterface* fp_interface,
+   // The host processor status is saved in cpu_fp_status_.
+   uint32_t sim_status = 0;
+   asm volatile("stmxcsr %0\n"  // NOLINT(google3-runtime-inline-assembly)
+-               : "=m"(cpu_fp_status_), "=X"(sim_status));
++               : "=m"(cpu_fp_status_));
+   auto* host_fp_interface =
+       static_cast<X86FloatingPointInterface*>(fp_interface_);
+   sim_status = host_fp_interface->x86_status();
+@@ -251,7 +251,7 @@ ScopedFPStatus::ScopedFPStatus(HostFloatingPointInterface* fp_interface,
+   // The host processor status is saved in cpu_fp_status_.
+   uint32_t sim_status = 0;
+   asm volatile("stmxcsr %0\n"  // NOLINT(google3-runtime-inline-assembly)
+-               : "=m"(cpu_fp_status_), "=X"(sim_status));
++               : "=m"(cpu_fp_status_));
+   auto* host_fp_interface =
+       static_cast<X86FloatingPointInterface*>(fp_interface);
+   sim_status = host_fp_interface->x86_status();
+@@ -292,7 +292,7 @@ ScopedFPRoundingMode::ScopedFPRoundingMode(
+   uint32_t sim_status = 0;
+   // Get current x86 status and save it in cpu_fp_status_.
+   asm volatile("stmxcsr %0\n"  // NOLINT(google3-runtime-inline-assembly)
+-               : "=m"(cpu_fp_status_), "=X"(sim_status));
++               : "=m"(cpu_fp_status_));
+   auto* host_fp_interface =
+       static_cast<X86FloatingPointInterface*>(fp_interface);
+   sim_status = host_fp_interface->x86_status();
+@@ -306,7 +306,7 @@ ScopedFPRoundingMode::ScopedFPRoundingMode(
+   uint32_t sim_status = 0;
+   // Get current x86 status and save it in cpu_fp_status_.
+   asm volatile("stmxcsr %0\n"  // NOLINT(google3-runtime-inline-assembly)
+-               : "=m"(cpu_fp_status_), "=X"(sim_status));
++               : "=m"(cpu_fp_status_));
+   auto* host_fp_interface =
+       static_cast<X86FloatingPointInterface*>(fp_interface);
+   sim_status = host_fp_interface->x86_status();
+@@ -325,7 +325,7 @@ ScopedFPRoundingMode::ScopedFPRoundingMode(
+   uint32_t sim_status = 0;
+   // Get current x86 status and save it in cpu_fp_status_.
+   asm volatile("stmxcsr %0\n"  // NOLINT(google3-runtime-inline-assembly)
+-               : "=m"(cpu_fp_status_), "=X"(sim_status));
++               : "=m"(cpu_fp_status_));
+   auto* host_fp_interface =
+       static_cast<X86FloatingPointInterface*>(fp_interface);
+   sim_status = host_fp_interface->x86_status();
