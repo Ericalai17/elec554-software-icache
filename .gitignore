@@ -15,4 +15,6 @@ __pycache__/
 *.pyc
 .venv/
 .tools/
-# Keep original simulator counter exports and CSV in results/raw.
+# Published historical Phase I raw data remain tracked. New executable-runtime
+# captures are local reproducible artifacts; commit compact references instead.
+results/raw/runtime-p2-*/

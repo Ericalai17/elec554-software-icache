@@ -1,0 +1,146 @@
+{
+  "python": "3.13.3 (main, Jan  8 2026, 12:03:54) [GCC 14.2.0]",
+  "simulator_sha256": "d36f02a9f0e16879655c2d5330ab97539a21b293b1a39949db4d4fd9721049b7",
+  "simulator_version_stdout": "rv32g_sim\nDebug build (NDEBUG not #defined)",
+  "gcc": "riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0",
+  "git_head": "4854c003b98e37303c11ff01b9713b012ba7cd37",
+  "capture_script_sha256": "f98cb861c430f846e7cd51b260adcf1ef4a01721beb265d617b48e80abf5008f",
+  "source_capture": "results/raw/runtime-p2-20261214T195607Z (local, ignored)",
+  "git_head_note": "Base HEAD at capture time; implementation was uncommitted. Source hashes below identify captured code; later local commits were reorganized to exclude raw artifacts.",
+  "source_sha256_variants": {
+    "runtime/entry.S": [
+      "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90"
+    ],
+    "runtime/manager.c": [
+      "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a"
+    ],
+    "preprocessing/rewrite_rv32.py": [
+      "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a"
+    ],
+    "preprocessing/build_runtime.py": [
+      "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+    ]
+  },
+  "case_source_hashes": [
+    {
+      "benchmark": "fib",
+      "capacity": 1,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "fib",
+      "capacity": 2,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "fib",
+      "capacity": 8,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "fsm",
+      "capacity": 1,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "fsm",
+      "capacity": 2,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "fsm",
+      "capacity": 8,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "matmul",
+      "capacity": 1,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "matmul",
+      "capacity": 2,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "matmul",
+      "capacity": 8,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "qsort",
+      "capacity": 1,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "qsort",
+      "capacity": 2,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    },
+    {
+      "benchmark": "qsort",
+      "capacity": 8,
+      "source_sha256": {
+        "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+        "runtime/manager.c": "32e232422df4016196235d36dc71657602e7526aa070fdd5a621dbb9cf33177a",
+        "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+        "preprocessing/build_runtime.py": "0ee751a4d39e12f7023f91faf8bda5b2dc2ee4e8939db5551906d0732aca0f57"
+      }
+    }
+  ]
+}

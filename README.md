@@ -1,14 +1,15 @@
 # Software-managed instruction cache (RV32 prototype)
 
-**Phase II in progress:** `plans/riscv-binary-preprocessing.md` specifies the user-approved executable RV32 ELF preprocessor and resident cache runtime. The implementation and `report/main.pdf` below currently document **Phase I's metadata-only cost model**; they must not be cited as evidence of physical binary rewriting.
+**Phase II in progress:** the post-link RV32 preprocessor now emits real transformed instructions, and a resident FIFO runtime copies and executes them in SRAM. All four benchmarks pass at capacities 1, 2 and 8. Direct chaining and the revised report remain pending; see `plans/riscv-binary-preprocessing.md` and [`runtime/README.md`](runtime/README.md).
 
-Reproducible **simulator-level model** of software instruction caching using Google's MPACT-RiscV. This is not executable-instruction back-patching or a literal MIPS replication. Source material, plan and rubric live at repository root; see `docs/methodology.md` and the append-only `docs/project-log.md` for experiment provenance.
+The retained `report/main.pdf` and historical sweep document **Phase I's metadata-only cost model**, not executable rewriting. Compact executable-runtime reference results and tool/source versions are tracked under `results/reference/runtime-p2/`; full raw captures remain local and ignored under `results/raw/runtime-p2-*/`. Neither phase is a literal MIPS replication or hardware timing measurement. See the append-only `docs/project-log.md` for provenance.
 
 ## Layout
 - `simulator/`: pinned upstream checkout instructions and tracked extension patches; installed checkout `simulator/mpact-riscv/` is ignored.
-- `preprocessing/`: Python benchmark-preparation and sweep scripts (not executable rewriting).
+- `preprocessing/`: post-link ELF rewriting, runtime packaging, tests and separate historical model sweep scripts.
+- `runtime/`: resident RV32 trap dispatcher, FIFO code loader and startup/register-preservation assembly.
 - `benchmarks/`: four standalone RV32 C workloads and startup code.
-- `results/`: immutable raw simulator counters and generated figures.
+- `results/`: compact tracked runtime references, local ignored runtime captures, historical Phase I raw counters and generated figures.
 - `report/`: IEEEtran source, bibliography and final PDF.
 - `docs/`: project log, methodology, rubric checklist.
 
@@ -19,6 +20,7 @@ Reproducible **simulator-level model** of software instruction caching using Goo
 3. Fetch/build the pinned upstream and apply tracked patches: `bash simulator/bootstrap.sh` (requires `bazel` on PATH; see `simulator/README.md`). Build/check benchmarks with `bash benchmarks/build.sh`, then run `.venv/bin/python preprocessing/run_sweep.py --out results/raw/sweep-<NEW-ID>` and `.venv/bin/python preprocessing/plot_results.py results/raw/sweep-<NEW-ID>/summary.csv --figures results/figures`. A new raw directory must be chosen; the runner will not overwrite earlier data. Fresh-clone validation may reuse a host's existing `.tools/usr/bin/riscv64-unknown-elf-gcc` (set `RISCV_GCC` to its absolute path) and `.venv/bin/python` (invoke by absolute path); neither is part of the clone. The baseline manifest's historical whole-ELF hashes include a randomized non-loadable GCC object name; the sweep checks pinned load-image hashes instead (see `benchmarks/README.md`). All build commands should be invoked inside WSL/Linux, not Windows PowerShell.
 
 ## Tests and outputs
+- Executable rewriting/runtime: `python3 -m unittest discover -s preprocessing/tests -v` (10 tests; actual runtime tests require built MPACT and RISC-V GCC). Build/run an executable: `python3 preprocessing/build_runtime.py benchmarks/fib.elf --out /tmp/fib-runtime --capacity 2`, then `simulator/mpact-riscv/bazel-bin/riscv/rv32g_sim --exit_on_tohost --output_dir=/tmp/fib-runtime /tmp/fib-runtime/runtime.elf`. Choose a new output directory; see `runtime/README.md`.
 - Simulator: `bash simulator/bootstrap.sh`; then `(cd simulator/mpact-riscv && CC=/usr/bin/gcc bazel test --repo_env=CC=/usr/bin/gcc //riscv/test:riscv_top_test //riscv/test:riscv32_decoder_test //riscv/test:riscv_i_instructions_test)` (3 expected passes).
 - Cache-model unit test: `g++ -std=c++17 -I simulator/mpact-riscv simulator/tests/software_icache_test.cc -o /tmp/software_icache_test && /tmp/software_icache_test`.
 - Benchmark build: `bash benchmarks/build.sh` (the executable name may be `riscv64-unknown-elf-gcc` even for RV32; see `benchmarks/README.md`).
