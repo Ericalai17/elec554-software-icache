@@ -1,7 +1,7 @@
 # Current report rubric checklist
 
-`report/main.tex` and its five-page `main.pdf` now describe the verified executable
-prototype. Checked items concern report content/layout, not completion of all
+`report/main.tex` and its six-page `main.pdf` describe the executable prototype
+and the conditional fetch-latency study. Checked items concern report content/layout, not completion of all
 planned runtime features or independent human approval.
 
 - [x] Title (5): Executing Relocated RV32 Instructions with a Resident Software Cache.
@@ -9,8 +9,9 @@ planned runtime features or independent human approval.
   `yl505@rice.edu`/`yl505`; Jared Lai `jl668@rice.edu`/`jl668`; Rice affiliation.
 - [x] Abstract (10): exactly one paragraph.
 - [x] Project write-up (50): motivation, executable RV32 implementation, verified
-  instruction counts, limitations and repository link. Local changes explicitly
-  identified as not yet pushed; no hardware speedup or completed chaining claim.
+  instruction counts, explicit conditional latency estimates, footprint limits and
+  repository link. Local changes identified as not pushed; no measured hardware
+  speedup or completed chaining claim.
 - [x] References (10): original paper, MPACT-RiscV/MPACT-Sim and RISC-V ISA manuals.
 - [x] At least five IEEE conference pages (10): rendered PDF checked, US letter;
   title/authors, diagram, tables and references inspected.

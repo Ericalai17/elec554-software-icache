@@ -1,12 +1,12 @@
 # Executable RV32 instruction-cache report
 
-- `main.tex`: current-implementation report, including results tables directly in LaTeX.
-- `main.pdf`: compiled five-page IEEE conference-format report.
+- `main.tex`: implementation, native counts and explicit fetch-latency estimates.
+- `main.pdf`: compiled six-page IEEE conference-format report.
 - `IEEEtran.cls` and `template-conference.tex`: supplied IEEE template resources.
 
 ## Compile normally
 
-Use your VS Code LaTeX extension on `main.tex`, or from repository root:
+Use VS Code's LaTeX extension on `main.tex`, or from repository root:
 
 ```sh
 cd report
@@ -14,25 +14,31 @@ pdflatex -interaction=nonstopmode -halt-on-error main.tex
 pdflatex -interaction=nonstopmode -halt-on-error main.tex
 ```
 
-No Python, generated tables, shell-escape, or experiment rerun is required to
-compile. A standard TeX installation with IEEEtran's dependencies is sufficient;
-auxiliary LaTeX outputs are ignored.
+Tables are directly in LaTeX. No Python, generated table files, shell-escape or
+experiment rerun is required to compile. Standard TeX packages include `balance`
+for final-page columns; auxiliary outputs are ignored.
 
-## Scope and evidence
+## Evidence and interpretation
 
-The report describes the actual post-link transformer, resident FIFO loader,
-trap/register handling, instruction coherence and supported workload outcomes.
-Tables are checked against `results/reference/runtime/summary.csv`: 12 transformed
-cases and four original controls, all PASS. Ratios compare native instruction
-counts, not hardware latency or energy. The maximum ratio is 61.55 (fsm, two
-slots), and the minimum is 43.56 (fib, eight slots).
+Current tables are checked against `results/reference/fetch-timing/`:
+- 40 actual executions PASS; 13 Python tests plus standalone C++ tests pass.
+- Native instruction expansion is 43.57–67.73x the originals, not a measured
+  hardware slowdown. Separate external backing/volatile reads changed generated
+  instructions; historical executable reference counts are not mixed into tables.
+- 640 latency rows are analytical repricings of fixed actual access counts, not
+  640 simulator runs. Equations distinguish total access costs and extra stalls.
+- At eight slots, external first word 100 cycles and SRAM/sequential words 1,
+  estimated speedups vs uncached fetch range from 1.23x to 2.29x. At 20-cycle
+  first words those cases lose. They remain far behind modeled hardware caches.
+- Resident allocations of 11,576–14,216 bytes are additional to the 256 slots;
+  hardware tag/control area, precise pipeline costs and energy are not modeled.
 
-It explicitly identifies unsupported features and open validation gates:
-chaining, flush replacement, fetch-provenance tracing, automatic resident-counter
-export, general interrupts/CSRs and hardware timing. It is an up-to-date report on
-the current prototype, not a claim that the full planned optimization study is
-complete. It also notes that local updates have not been pushed.
+The report states optimistic sequential external buffering, serialized/no-feedback
+accounting and other assumptions. Region checks cover observed fetch intervals,
+not general safety or hardware execute protection. Chaining, flush replacement,
+full manager diagnostic export and general interrupt support remain incomplete.
 
-Authors/emails/net IDs, one-paragraph abstract, primary-paper/simulator/ISA
-references, project URL and AI-assistance discussion are included. The five-page
-PDF was rendered and inspected; author review remains required.
+Authors/emails/net IDs, one-paragraph abstract, primary/ISA references, project
+URL, unpublished-local-commit status and AI-use limitations are included. The PDF
+was rendered and tables/equations/references inspected. Author review remains
+required; this is not a claim to reproduce the original paper's performance.

@@ -15,14 +15,14 @@ implementation or report claims.
   checks now exist in the optional timing study; detailed entry/exit traces and
   automatic manager hit/eviction-counter export remain open.
 - P3: direct exit patching/chaining and FIFO/flush unchaining pending.
-- P4: full matched optimization matrix and fresh-environment reproducibility checks pending. A five-page IEEE report now documents the current prototype/results and explicitly states remaining gaps.
+- P4: full matched optimization matrix and fresh-environment reproducibility checks pending. A six-page IEEE report now documents the prototype, current native counts, conditional fetch estimates and remaining gaps.
 
 ## Fetch-timing extension
 
 User-approved scope and results are in `plans/fetch-timing.md`: 40 actual matched
 executions and 640 analytical latency repricings, with native counts untouched,
 external backing-image placement and resident memory budgets. See
-`simulator/TIMING.md` for formulas and limitations. Report update is separate.
+`simulator/TIMING.md` for formulas and limitations. The report was updated in a separate commit.
 
 ## Requirements to preserve
 Linux/Windows WSL, pinned MPACT-RiscV, reproducible scripts, compact tracked

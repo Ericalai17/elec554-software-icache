@@ -19,7 +19,7 @@ Its history remains in Git and the append-only `docs/project-log.md`.
 - `results/reference/fetch-timing/`: current access counts and conditional latency estimates.
 - `results/raw/runtime-*/`: local ignored generated binaries, protos and logs.
 - `plans/riscv-binary-preprocessing.md`: current implementation checkpoints.
-- `report/`: current five-page IEEE report (`main.tex`/`main.pdf`) and supplied template.
+- `report/`: current six-page IEEE report (`main.tex`/`main.pdf`) and supplied template.
 
 ## Setup (Ubuntu Linux / Windows WSL Ubuntu)
 

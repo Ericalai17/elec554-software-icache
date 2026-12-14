@@ -34,6 +34,7 @@ remain unimplemented. Trace estimates do not feed back into cycle CSRs. Native
 counts changed when backing layout/read requirements changed, so old executable
 reference results remain historical rather than being silently overwritten.
 
-Update the report separately to distinguish native execution counts from these
-estimates, identify all assumptions and expose the runtime's resident memory
-footprint. Publish nothing without the user's approval.
+The report is updated separately to distinguish current native counts from
+estimates, identify assumptions and expose the runtime's resident memory footprint.
+Its six-page PDF is built directly with pdfLaTeX and includes the new reference
+tables. Publish nothing without the user's approval.
