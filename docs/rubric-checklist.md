@@ -1,6 +1,6 @@
 # Current report rubric checklist
 
-`report/main.tex` and its six-page `main.pdf` describe the executable prototype
+`report/main.tex` and its seven-page `main.pdf` describe the executable prototype
 and the conditional fetch-latency study. Checked items concern report content/layout, not completion of all
 planned runtime features or independent human approval.
 
@@ -10,8 +10,8 @@ planned runtime features or independent human approval.
 - [x] Abstract (10): exactly one paragraph.
 - [x] Project write-up (50): motivation, executable RV32 implementation, verified
   instruction counts, explicit conditional latency estimates, footprint limits and
-  repository link. Local changes identified as not pushed; no measured hardware
-  speedup or completed chaining claim.
+  repository link and benchmark-by-benchmark theoretical comparison; no measured
+  hardware speedup or completed chaining claim.
 - [x] References (10): original paper, MPACT-RiscV/MPACT-Sim and RISC-V ISA manuals.
 - [x] At least five IEEE conference pages (10): rendered PDF checked, US letter;
   title/authors, diagram, tables and references inspected.

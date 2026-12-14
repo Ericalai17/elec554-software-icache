@@ -34,7 +34,7 @@ Miller and Agarwal presented a preprocessor and runtime that automatically manag
 
 Three questions guide the implementation. First, can a restricted linked RV32 program be converted into relocatable fixed-size blocks while preserving control flow and ordinary data references? Second, can an actual RV32 runtime copy those blocks, replace them in a one-slot cache, and preserve application register state across dispatch? Third, what native overhead and conditional fetch-latency tradeoffs does this deliberately simple implementation introduce? We answer using executable tests, actual access counts, and matched uncached/software/hardware-model comparisons. We do not establish real-hardware speedup or parity with an optimized hardware cache.
 
-The main contributions are an offline RV32IM transformer, a resident machine-mode trap dispatcher with FIFO replacement, a retirement-safe simulator instruction-coherence patch, and reproducible reference results. All software-cache executions use real transformed instructions and an executing RV32 manager; original-ELF controls execute without that manager. The project repository is \url{https://github.com/JaredLai/elec554-software-icache}. The changes described here are local commits pending publication approval; a remote clone may not yet contain this exact implementation or report.
+The main contributions are an offline RV32IM transformer, a resident machine-mode trap dispatcher with FIFO replacement, a retirement-safe simulator instruction-coherence patch, and reproducible reference results. All software-cache executions use real transformed instructions and an executing RV32 manager; original-ELF controls execute without that manager. The project repository is \url{https://github.com/JaredLai/elec554-software-icache}. Source, compact reference results, and this report are distributed through that repository; full generated run artifacts are reproduced locally.
 
 \section{Background and Scope}
 \subsection{Relationship to software instruction caching}
@@ -208,6 +208,43 @@ Table~\ref{tab:estimated} shows conditional gains over uncached fetches at $L=10
 
 The 256 slot bytes are not the full software SRAM footprint. Eight-slot resident code/tables/state/stacks consume 11,576 bytes for fib, 12,568 for fsm and matmul, and 14,216 for qsort. The additional hardware controls use an 8-KiB power-of-two data cache fitting within these software resident-plus-slot byte allocations. Hardware tag/control storage and silicon area are excluded, so neither equal-slot nor total-byte cases establish equal area. Software remains far behind even the equal-slot hardware case in Table~\ref{tab:estimated}; the original paper's near-parity result is not reproduced.
 
+\subsection{Why the four workloads gain differently}
+The workloads do not benefit equally because their native management overhead and external code-copy traffic differ. Table~\ref{tab:workloads} compares static transformed image counts with observed copy transactions. A transaction loads one eight-word block; it is not a dispatch count or a cache miss rate, since the total number of residency lookups is not exported. Static block count is also not the dynamic working-set size.
+
+\begin{table}[t]
+\caption{Observed code-copy behavior. $T/I_o$ uses eight-slot copies divided by original executed instructions, not by cache lookups.}
+\label{tab:workloads}
+\centering\scriptsize
+\begin{tabular}{lrrrrr}
+\hline
+ & Image & \multicolumn{3}{c}{Copy transactions} & $T/I_o$ \\
+Workload & blocks & 1 slot & 2 slots & 8 slots & (\%) \\
+\hline
+fib & 14 & 9,774 & 5,604 & 13 & 0.033 \\
+fsm & 20 & 606 & 606 & 105 & 4.650 \\
+matmul & 20 & 217 & 97 & 19 & 2.554 \\
+qsort & 30 & 474 & 460 & 379 & 18.800 \\
+\hline
+\end{tabular}
+\end{table}
+
+A useful decomposition follows directly from the latency equations. For $B=S=1$, let $I_o$ be the original instruction count, $N_s$ the software native cycles, $E=N_s/I_o$ the native expansion and $\rho=T/I_o$ the copy intensity. Then
+\begin{equation}
+ \operatorname{speedup}(L)=\frac{I_o L}{N_s+T(L-1)}
+ =\frac{L}{E+\rho(L-1)}.
+\end{equation}
+Thus both management work per original instruction and transfers per original instruction matter. For $\rho<1$, software wins only when $L>(E-\rho)/(1-\rho)$. The four measured eight-slot thresholds above follow from this equation. This is a consequence of the stated model, not an additional empirical hardware result.
+
+\textbf{Fib: repeated recursion over a compact hot path.} Six calls with the same argument repeatedly execute the same recursive function and base-case tests. Source-level recursion produces many calls and returns, but repeated use of a small code subset can provide strong temporal instruction locality. Copy transactions fall from 9,774 with one slot to only 13 with eight, despite fourteen static images; this is consistent with effective reuse of the executed hot subset, not proof that the whole transformed program fits in eight slots. Its eight-slot $E=43.57$ and $\rho\approx0.00033$ are the lowest of the four, giving the earliest break-even and the largest highlighted speedup, 2.29 at $L=100$. Nevertheless, 1,654,358 manager fetches remain versus 48,867 slot fetches. Avoiding copies does not remove the substantial cost of trapping on recurring calls, returns and split exits.
+
+\textbf{Matmul: regular nested loops.} The fixed $4\times4$ kernel repeatedly revisits loop-control and arithmetic code rather than taking many distinct call paths. Its copies fall from 217 to 97 to 19 as capacity increases, consistent with improved retention of loop code. At eight slots, $E=48.93$ and a 2.554\% copy intensity are both below fsm's, explaining the higher estimated speedup, 1.94 versus 1.67 under identical latencies. The application is short, so startup and finite-run cold copies can represent a larger fraction than in fib; startup overhead is not isolated by these counters. Matrix-data locality is not the claimed cause: common application data accesses receive no additional latency in this instruction-fetch study.
+
+\textbf{Fsm: state-dependent indirect dispatch.} The state selects one of eight switch cases, and the linked code uses an absolute-pointer jump table. This can spread instruction demand across several case paths and makes retention sensitive to the transition sequence and FIFO order. One and two slots both require 606 copies, while eight require 105. The two-slot native count increases without any reduction in copies, directly showing that extra capacity can add management work without improving retention. Its 4.650\% eight-slot copy intensity and $E=55.42$ put it between matmul and qsort in the highlighted comparison. Indirect exits require virtual-target resolution, but all exits already trap in this implementation; these data do not establish a separately measured indirect-branch penalty or a branch-prediction effect.
+
+\textbf{Qsort: data-dependent partitioning and recursion.} Both fib and qsort are recursive, but recursion alone does not predict instruction-cache benefit. Qsort's partition scans and conditional swaps/recursive calls traverse different paths as the fixed array is rearranged, and its thirty static images exceed the other workloads' image counts. This suggests a less compact active path, although precise working-set membership requires finer traces. The observed evidence is that copies decline only from 474 to 379 between one and eight slots, while native instructions rise from 112,837 to 125,988. At eight slots it has the largest $E=62.49$ and $\rho=0.188$, requiring a higher break-even latency and yielding only 1.23 estimated speedup at $L=100$. These counts support competing copy savings and runtime costs; they do not isolate exact costs of scanning, target resolution or compiler code generation.
+
+These rankings describe these compiled programs, inputs, FIFO geometry and runtime, not universal properties of recursion, sorting or matrix multiplication. A larger SRAM latency charges every manager fetch and can erase gains, whereas a larger external latency favors workloads with low $\rho$. Different inputs, compiler optimization, block size, chaining or replacement policy could change the rankings. Direct chaining should especially reduce repeated management work on reusable paths, but its benefit for each workload must be measured rather than inferred from algorithm names.
+
 \section{Limitations and Next Experiments}
 \subsection{Execution provenance and protection}
 The packager omits original executable text from its original addresses. The timing hook now checks dynamic fetches against exact linked resident-text and slot intervals, counts manager versus slot fetches, and invalidates a run on a violation. All tested software cases satisfy these checks and fetch/retirement equality. The simulated memory still has no execute protection, and the linker warns about a read/write/execute LOAD segment. Passing interval checks establishes the observed run's fetch locations, not arbitrary-program safety or correctness of every in-slot transfer.
@@ -226,7 +263,7 @@ The repository contains pinned simulator setup, tracked patches, benchmark sourc
 
 Report tables are ordinary LaTeX tables transcribed from the tracked CSV; ratios are calculated from the recorded native instruction counts. The PDF uses the supplied IEEEtran class and can be rebuilt with two pdfLaTeX passes. The append-only project log records commands, source changes, failed attempts, decisions and validation.
 
-AI coding assistants contributed to paper inspection, planning, binary-rewriter and runtime implementation, tests, evidence recording, cleanup, and this report's prose and result checks. A separate Pi agent under Herdr independently reran an earlier executable workload matrix and reviewed trap-frame and destination semantics; the current forty-run timing study was captured and checked by the main assistant. This separation helped catch evidence-classification mistakes and identify unsupported claims, but it is not an independent human replication or a formal correctness proof. Main-agent checks included executable tests, source/binary audits, counter comparisons and report rendering. Authors remain responsible for reviewing the implementation, citations, measurements and scientific conclusions; publication approval has not been inferred from local commits.
+AI coding assistants contributed to paper inspection, planning, binary-rewriter and runtime implementation, tests, evidence recording, cleanup, and this report's prose and result checks. A separate Pi agent under Herdr independently reran an earlier executable workload matrix and reviewed trap-frame and destination semantics; the current forty-run timing study was captured and checked by the main assistant. This separation helped catch evidence-classification mistakes and identify unsupported claims, but it is not an independent human replication or a formal correctness proof. Main-agent checks included executable tests, source/binary audits, counter comparisons and report rendering. The authors remain responsible for reviewing the code, citations, measurements and scientific conclusions.
 
 \balance
 \section{Conclusion}

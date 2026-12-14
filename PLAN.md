@@ -15,7 +15,7 @@ implementation or report claims.
   checks now exist in the optional timing study; detailed entry/exit traces and
   automatic manager hit/eviction-counter export remain open.
 - P3: direct exit patching/chaining and FIFO/flush unchaining pending.
-- P4: full matched optimization matrix and fresh-environment reproducibility checks pending. A six-page IEEE report now documents the prototype, current native counts, conditional fetch estimates and remaining gaps.
+- P4: full matched optimization matrix and fresh-environment reproducibility checks pending. A seven-page IEEE report now documents the prototype, current native counts, conditional fetch estimates and remaining gaps.
 
 ## Fetch-timing extension
 

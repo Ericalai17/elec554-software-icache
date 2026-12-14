@@ -36,5 +36,5 @@ reference results remain historical rather than being silently overwritten.
 
 The report is updated separately to distinguish current native counts from
 estimates, identify assumptions and expose the runtime's resident memory footprint.
-Its six-page PDF is built directly with pdfLaTeX and includes the new reference
+Its seven-page PDF is built directly with pdfLaTeX and includes the new reference
 tables. Publish nothing without the user's approval.

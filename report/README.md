@@ -1,7 +1,7 @@
 # Executable RV32 instruction-cache report
 
 - `main.tex`: implementation, native counts and explicit fetch-latency estimates.
-- `main.pdf`: compiled six-page IEEE conference-format report.
+- `main.pdf`: compiled seven-page IEEE conference-format report.
 - `IEEEtran.cls` and `template-conference.tex`: supplied IEEE template resources.
 
 ## Compile normally
@@ -30,6 +30,12 @@ Current tables are checked against `results/reference/fetch-timing/`:
 - At eight slots, external first word 100 cycles and SRAM/sequential words 1,
   estimated speedups vs uncached fetch range from 1.23x to 2.29x. At 20-cycle
   first words those cases lose. They remain far behind modeled hardware caches.
+- A benchmark-comparison subsection contrasts recursion, nested loops, indirect
+  state dispatch and data-dependent partitioning. Its new table reports observed
+  copies at 1/2/8 slots and copy intensity, explicitly not a miss rate.
+- The equation `speedup(L) = L / [E + rho*(L-1)]` (SRAM/burst words one cycle)
+  separates native expansion from copy traffic, explaining different break-even
+  thresholds without claiming unmeasured working sets or branch-prediction costs.
 - Resident allocations of 11,576–14,216 bytes are additional to the 256 slots;
   hardware tag/control area, precise pipeline costs and energy are not modeled.
 
@@ -39,6 +45,6 @@ not general safety or hardware execute protection. Chaining, flush replacement,
 full manager diagnostic export and general interrupt support remain incomplete.
 
 Authors/emails/net IDs, one-paragraph abstract, primary/ISA references, project
-URL, unpublished-local-commit status and AI-use limitations are included. The PDF
+URL and AI-use limitations are included. The PDF
 was rendered and tables/equations/references inspected. Author review remains
 required; this is not a claim to reproduce the original paper's performance.
