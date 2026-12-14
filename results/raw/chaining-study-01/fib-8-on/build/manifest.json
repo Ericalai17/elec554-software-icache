@@ -1,0 +1,608 @@
+{
+  "schema": "rv32im-trap-blocks-v1",
+  "input": "/home/erica/projects/554project/elec554-software-icache/benchmarks/fib.elf",
+  "input_sha256": "d0b4ed987da9f34f19ce9b3a5a861ae8e11d1204d841f87c9582b983e0e0e1dc",
+  "entry_virtual": 2147483648,
+  "entry_block_id": 0,
+  "text_base": 2147483648,
+  "text_size": 208,
+  "block_size_bytes": 32,
+  "image_sha256": "49fe27d49a00008ea2f54a101efe803a9c02423e01cb016f2dda0c6ecf5a72e0",
+  "block_count": 14,
+  "data_image_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "initialized_data_sections": [],
+  "stats": {
+    "nop_padding_words": 43,
+    "basic_block_splits": 2
+  },
+  "source_to_block": {
+    "2147483648": 0,
+    "2147483652": 0,
+    "2147483656": 0,
+    "2147483660": 1,
+    "2147483664": 1,
+    "2147483668": 1,
+    "2147483672": 1,
+    "2147483676": 1,
+    "2147483680": 2,
+    "2147483684": 3,
+    "2147483688": 3,
+    "2147483692": 3,
+    "2147483696": 3,
+    "2147483700": 3,
+    "2147483704": 3,
+    "2147483708": 4,
+    "2147483712": 4,
+    "2147483716": 4,
+    "2147483720": 5,
+    "2147483724": 5,
+    "2147483728": 5,
+    "2147483732": 6,
+    "2147483736": 6,
+    "2147483740": 7,
+    "2147483744": 7,
+    "2147483748": 7,
+    "2147483752": 7,
+    "2147483756": 8,
+    "2147483760": 8,
+    "2147483764": 8,
+    "2147483768": 8,
+    "2147483772": 8,
+    "2147483776": 8,
+    "2147483780": 8,
+    "2147483784": 9,
+    "2147483788": 10,
+    "2147483792": 10,
+    "2147483796": 11,
+    "2147483800": 11,
+    "2147483804": 11,
+    "2147483808": 12,
+    "2147483812": 12,
+    "2147483816": 12,
+    "2147483820": 12,
+    "2147483824": 12,
+    "2147483828": 12,
+    "2147483832": 12,
+    "2147483836": 13,
+    "2147483840": 13,
+    "2147483844": 13,
+    "2147483848": 13,
+    "2147483852": 13
+  },
+  "destinations": [
+    {
+      "block_id": 0,
+      "word_index": 4,
+      "kind": "direct",
+      "virtual_target": 2147483756,
+      "target_block_id": 8
+    },
+    {
+      "block_id": 1,
+      "word_index": 5,
+      "kind": "fallthrough",
+      "virtual_target": 2147483680,
+      "target_block_id": 2
+    },
+    {
+      "block_id": 2,
+      "word_index": 0,
+      "kind": "direct",
+      "virtual_target": 2147483680,
+      "target_block_id": 2
+    },
+    {
+      "block_id": 3,
+      "word_index": 6,
+      "kind": "not_taken",
+      "virtual_target": 2147483708,
+      "target_block_id": 4
+    },
+    {
+      "block_id": 3,
+      "word_index": 7,
+      "kind": "taken",
+      "virtual_target": 2147483740,
+      "target_block_id": 7
+    },
+    {
+      "block_id": 4,
+      "word_index": 4,
+      "kind": "direct",
+      "virtual_target": 2147483684,
+      "target_block_id": 3
+    },
+    {
+      "block_id": 5,
+      "word_index": 4,
+      "kind": "direct",
+      "virtual_target": 2147483684,
+      "target_block_id": 3
+    },
+    {
+      "block_id": 6,
+      "word_index": 2,
+      "kind": "fallthrough",
+      "virtual_target": 2147483740,
+      "target_block_id": 7
+    },
+    {
+      "block_id": 7,
+      "word_index": 3,
+      "kind": "indirect",
+      "virtual_target": null,
+      "rs1": 1,
+      "imm": 0
+    },
+    {
+      "block_id": 8,
+      "word_index": 7,
+      "kind": "fallthrough",
+      "virtual_target": 2147483784,
+      "target_block_id": 9
+    },
+    {
+      "block_id": 9,
+      "word_index": 1,
+      "kind": "fallthrough",
+      "virtual_target": 2147483788,
+      "target_block_id": 10
+    },
+    {
+      "block_id": 10,
+      "word_index": 3,
+      "kind": "direct",
+      "virtual_target": 2147483684,
+      "target_block_id": 3
+    },
+    {
+      "block_id": 11,
+      "word_index": 3,
+      "kind": "not_taken",
+      "virtual_target": 2147483808,
+      "target_block_id": 12
+    },
+    {
+      "block_id": 11,
+      "word_index": 4,
+      "kind": "taken",
+      "virtual_target": 2147483788,
+      "target_block_id": 10
+    },
+    {
+      "block_id": 12,
+      "word_index": 7,
+      "kind": "fallthrough",
+      "virtual_target": 2147483836,
+      "target_block_id": 13
+    },
+    {
+      "block_id": 13,
+      "word_index": 4,
+      "kind": "indirect",
+      "virtual_target": null,
+      "rs1": 1,
+      "imm": 0
+    }
+  ],
+  "blocks": [
+    {
+      "id": 0,
+      "virtual_entry": 2147483648,
+      "source_pcs": [
+        2147483648,
+        2147483652,
+        2147483656
+      ],
+      "words": [
+        2147516727,
+        234946835,
+        2147483831,
+        12615827,
+        1048691,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 0,
+          "word_index": 4,
+          "kind": "direct",
+          "virtual_target": 2147483756,
+          "target_block_id": 8
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "virtual_entry": 2147483660,
+      "source_pcs": [
+        2147483660,
+        2147483664,
+        2147483668,
+        2147483672,
+        2147483676
+      ],
+      "words": [
+        2147484343,
+        218268307,
+        1381651,
+        1402131,
+        10657827,
+        1048691,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 1,
+          "word_index": 5,
+          "kind": "fallthrough",
+          "virtual_target": 2147483680,
+          "target_block_id": 2
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "virtual_entry": 2147483680,
+      "source_pcs": [
+        2147483680
+      ],
+      "words": [
+        1048691,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 2,
+          "word_index": 0,
+          "kind": "direct",
+          "virtual_target": 2147483680,
+          "target_block_id": 2
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "virtual_entry": 2147483684,
+      "source_pcs": [
+        2147483684,
+        2147483688,
+        2147483692,
+        2147483696,
+        2147483700,
+        2147483704
+      ],
+      "words": [
+        4278255891,
+        1123875,
+        8463395,
+        328723,
+        1050515,
+        11007075,
+        1048691,
+        1048691
+      ],
+      "exits": [
+        {
+          "block_id": 3,
+          "word_index": 6,
+          "kind": "not_taken",
+          "virtual_target": 2147483708,
+          "target_block_id": 4
+        },
+        {
+          "block_id": 3,
+          "word_index": 7,
+          "kind": "taken",
+          "virtual_target": 2147483740,
+          "target_block_id": 7
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "virtual_entry": 2147483708,
+      "source_pcs": [
+        2147483708,
+        2147483712,
+        2147483716
+      ],
+      "words": [
+        9511459,
+        4294247699,
+        2147483831,
+        75530387,
+        1048691,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 4,
+          "word_index": 4,
+          "kind": "direct",
+          "virtual_target": 2147483684,
+          "target_block_id": 3
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "virtual_entry": 2147483720,
+      "source_pcs": [
+        2147483720,
+        2147483724,
+        2147483728
+      ],
+      "words": [
+        328851,
+        4293133587,
+        2147483831,
+        88113299,
+        1048691,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 5,
+          "word_index": 4,
+          "kind": "direct",
+          "virtual_target": 2147483684,
+          "target_block_id": 3
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "virtual_entry": 2147483732,
+      "source_pcs": [
+        2147483732,
+        2147483736
+      ],
+      "words": [
+        10782003,
+        4269187,
+        1048691,
+        19,
+        19,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 6,
+          "word_index": 2,
+          "kind": "fallthrough",
+          "virtual_target": 2147483740,
+          "target_block_id": 7
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "virtual_entry": 2147483740,
+      "source_pcs": [
+        2147483740,
+        2147483744,
+        2147483748,
+        2147483752
+      ],
+      "words": [
+        12656771,
+        8463363,
+        16843027,
+        1048691,
+        19,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 7,
+          "word_index": 3,
+          "kind": "indirect",
+          "virtual_target": null,
+          "rs1": 1,
+          "imm": 0
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "virtual_entry": 2147483756,
+      "source_pcs": [
+        2147483756,
+        2147483760,
+        2147483764,
+        2147483768,
+        2147483772,
+        2147483776,
+        2147483780
+      ],
+      "words": [
+        4278255891,
+        1123875,
+        8463395,
+        9511459,
+        18948131,
+        6292499,
+        1171,
+        1048691
+      ],
+      "exits": [
+        {
+          "block_id": 8,
+          "word_index": 7,
+          "kind": "fallthrough",
+          "virtual_target": 2147483784,
+          "target_block_id": 9
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "virtual_entry": 2147483784,
+      "source_pcs": [
+        2147483784
+      ],
+      "words": [
+        12585235,
+        1048691,
+        19,
+        19,
+        19,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 9,
+          "word_index": 1,
+          "kind": "fallthrough",
+          "virtual_target": 2147483788,
+          "target_block_id": 10
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "virtual_entry": 2147483788,
+      "source_pcs": [
+        2147483788,
+        2147483792
+      ],
+      "words": [
+        591123,
+        2147483831,
+        155222163,
+        1048691,
+        19,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 10,
+          "word_index": 3,
+          "kind": "direct",
+          "virtual_target": 2147483684,
+          "target_block_id": 3
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "virtual_entry": 2147483796,
+      "source_pcs": [
+        2147483796,
+        2147483800,
+        2147483804
+      ],
+      "words": [
+        10781875,
+        4294181907,
+        267363,
+        1048691,
+        1048691,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 11,
+          "word_index": 3,
+          "kind": "not_taken",
+          "virtual_target": 2147483808,
+          "target_block_id": 12
+        },
+        {
+          "block_id": 11,
+          "word_index": 4,
+          "kind": "taken",
+          "virtual_target": 2147483788,
+          "target_block_id": 10
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "virtual_entry": 2147483808,
+      "source_pcs": [
+        2147483808,
+        2147483812,
+        2147483816,
+        2147483820,
+        2147483824,
+        2147483828,
+        2147483832
+      ],
+      "words": [
+        2147485623,
+        222791571,
+        9936931,
+        500995,
+        3389326611,
+        10499379,
+        12656771,
+        1048691
+      ],
+      "exits": [
+        {
+          "block_id": 12,
+          "word_index": 7,
+          "kind": "fallthrough",
+          "virtual_target": 2147483836,
+          "target_block_id": 13
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "virtual_entry": 2147483836,
+      "source_pcs": [
+        2147483836,
+        2147483840,
+        2147483844,
+        2147483848,
+        2147483852
+      ],
+      "words": [
+        8463363,
+        4269187,
+        76035,
+        16843027,
+        1048691,
+        19,
+        19,
+        19
+      ],
+      "exits": [
+        {
+          "block_id": 13,
+          "word_index": 4,
+          "kind": "indirect",
+          "virtual_target": null,
+          "rs1": 1,
+          "imm": 0
+        }
+      ]
+    }
+  ]
+}

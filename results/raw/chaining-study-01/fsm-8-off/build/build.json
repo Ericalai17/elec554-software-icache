@@ -1,0 +1,52 @@
+{
+  "schema": "rv32-runtime-build-v1",
+  "capacity_blocks": 8,
+  "chain": false,
+  "memory_bytes": {
+    "resident": 12584,
+    "slots": 256,
+    "backing_images": 640
+  },
+  "memory_regions": {
+    "__resident_text_begin": 2164260864,
+    "__resident_text_end": 2164261912,
+    "__resident_end": 2164273448,
+    "cache_slots": 2181038080,
+    "__cache_end": 2181038336,
+    "__backing_begin": 2197815296,
+    "__backing_end": 2197815936
+  },
+  "input_sha256": "fd39549dcb6eecf243e870fed82c7bd6b94a53b874af8ab384d5d9642764afc1",
+  "command": [
+    "/usr/bin/riscv64-unknown-elf-gcc",
+    "-DCHAIN_ENABLED=0",
+    "-march=rv32im_zicsr_zifencei",
+    "-mabi=ilp32",
+    "-O2",
+    "-msmall-data-limit=0",
+    "-mno-relax",
+    "-ffreestanding",
+    "-fno-builtin",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-nostdlib",
+    "-I",
+    "/home/erica/projects/554project/elec554-software-icache/results/raw/chaining-study-01/fsm-8-off/build",
+    "-Wl,-T,/home/erica/projects/554project/elec554-software-icache/results/raw/chaining-study-01/fsm-8-off/build/link.ld",
+    "-Wl,-Map,/home/erica/projects/554project/elec554-software-icache/results/raw/chaining-study-01/fsm-8-off/build/runtime.map",
+    "/home/erica/projects/554project/elec554-software-icache/runtime/entry.S",
+    "/home/erica/projects/554project/elec554-software-icache/runtime/manager.c",
+    "/home/erica/projects/554project/elec554-software-icache/results/raw/chaining-study-01/fsm-8-off/build/app_data.S",
+    "-o",
+    "/home/erica/projects/554project/elec554-software-icache/results/raw/chaining-study-01/fsm-8-off/build/runtime.elf"
+  ],
+  "runtime_elf_sha256": "ada36b269bb6c05ccc5ac5d7e76b48bbc01164a6f683556bab824c7f1d303344",
+  "compiler": "riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0",
+  "source_sha256": {
+    "runtime/entry.S": "986626854ca36a74761fd8be4e3105494281b96b3acdf5b6073afb3bee049fe3",
+    "runtime/manager.c": "f2dbded88fa2c54e03ed2d52f0543b05c000ba73bced9e3541f0f07095dd4342",
+    "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+    "preprocessing/build_runtime.py": "54e1ae4580d0761b1acf359c7917c948db72c202a6e116803664d164c85a10b6"
+  }
+}

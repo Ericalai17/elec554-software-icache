@@ -1,0 +1,102 @@
+
+Discarded input sections
+
+ .comment       0x00000000       0x19 /tmp/ccApvbS6.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+
+.app_data_0     0x800001c0       0x60
+ *(.app_data_0)
+ .app_data_0    0x800001c0       0x60 /tmp/cclrY0la.o
+
+.app_bss_0      0x80000220        0x8
+                0x80000228                        . = (. + 0x8)
+ *fill*         0x80000220        0x8 
+                0x80000220                        tohost = 0x80000220
+                0x81000000                        . = 0x81000000
+
+.text           0x81000000      0x3e4
+                0x81000000                        __resident_text_begin = .
+ *(.text.start)
+ .text.start    0x81000000       0x2c /tmp/cc0dT7fO.o
+                0x81000000                _start
+ *(.text*)
+ .text          0x8100002c      0x138 /tmp/cc0dT7fO.o
+                0x81000158                runtime_chain_write
+                0x81000158                __chain_write_begin
+                0x81000164                __chain_write_end
+ .text          0x81000164      0x280 /tmp/ccApvbS6.o
+                0x81000238                runtime_init
+                0x81000258                runtime_dispatch
+ .text          0x810003e4        0x0 /tmp/cclrY0la.o
+                0x810003e4                        __resident_text_end = .
+
+.rodata         0x810003e4     0x1338
+ *(.rodata*)
+ .rodata        0x810003e4     0x1338 /tmp/ccApvbS6.o
+ *(.srodata*)
+
+.data           0x8100171c        0x0
+ *(.data*)
+ .data          0x8100171c        0x0 /tmp/cc0dT7fO.o
+ .data          0x8100171c        0x0 /tmp/ccApvbS6.o
+ .data          0x8100171c        0x0 /tmp/cclrY0la.o
+ *(.sdata*)
+
+.bss            0x81001720     0x2020
+ *(.bss*)
+ .bss           0x81001720     0x2000 /tmp/cc0dT7fO.o
+ .bss           0x81003720       0x20 /tmp/ccApvbS6.o
+                0x8100372c                runtime_hits
+                0x81003730                runtime_evictions
+                0x81003734                runtime_loads
+                0x81003738                runtime_dispatches
+                0x8100373c                runtime_failure
+ .bss           0x81003740        0x0 /tmp/cclrY0la.o
+ *(.sbss*)
+ *(COMMON)
+                0x81003740                        __resident_end = .
+                0x00000001                        ASSERT ((. < 0x82000000), resident manager overlaps cache)
+
+.cache          0x82000000       0x40
+                0x82000000                        cache_slots = .
+                0x82000040                        . = (. + 0x40)
+ *fill*         0x82000000       0x40 
+                0x82000040                        __cache_end = .
+
+.backing        0x83000000      0x3c0
+                0x83000000                        __backing_begin = .
+ *(.backing)
+ .backing       0x83000000      0x3c0 /tmp/ccApvbS6.o
+                0x830003c0                        __backing_end = .
+
+.rela.dyn       0x830003c0        0x0
+ .rela.text     0x830003c0        0x0 /tmp/cc0dT7fO.o
+
+/DISCARD/
+ *(.comment)
+ *(.eh_frame*)
+LOAD /tmp/cc0dT7fO.o
+LOAD /tmp/ccApvbS6.o
+LOAD /tmp/cclrY0la.o
+OUTPUT(/home/erica/projects/554project/elec554-software-icache/results/raw/chaining-study-01/qsort-2-off/build/runtime.elf elf32-littleriscv)
+
+.riscv.attributes
+                0x00000000       0x43
+ .riscv.attributes
+                0x00000000       0x41 /tmp/cc0dT7fO.o
+ .riscv.attributes
+                0x00000041       0x3f /tmp/ccApvbS6.o
+ .riscv.attributes
+                0x00000080       0x3d /tmp/cclrY0la.o
+
+.note.GNU-stack
+                0x00000000        0x0
+ .note.GNU-stack
+                0x00000000        0x0 /tmp/ccApvbS6.o
