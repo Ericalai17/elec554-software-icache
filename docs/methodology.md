@@ -7,8 +7,8 @@ Model a software-managed instruction-block cache in MPACT-RiscV RV32, not native
 - Baseline: simulator execution without software-cache accounting; native icache disabled.
 - No-chain/chain: same cache and replacement policy; only eligible direct taken branch/jump/call lookups bypassed on a valid linked target.
 - FIFO/flush: evict oldest block vs clear all resident blocks when full. Invalidate links when source/destination leaves residency.
-- Counters: executed instructions and simulator cycles, modeled lookup hits/misses, block transfers, link hits, installs, invalidations, capacity evictions and each modeled cycle component.
-- Result integrity: exact ELF/input checksum, configuration ID, tool and upstream revision, exit code, expected benchmark checksum.
+- Counters: native executed instructions/`num_cycles` from `<benchmark>.proto`; software model JSON counts `entries`, `lookups`, `hits`, `misses`, `transfers`, `direct_exits`, `indirect_exits`, `sequential_entries`, `evictions` and modeled `lookup_cycles`, `dram_cycles`, `modeled_cycles`. Accounting occurs at first instruction and every cross-block transition, including sequential boundaries. A taken transfer *within* a resident aligned block counts as an exit but has no cache lookup. A final halt does not prefetch next code. Indirect exits use normal lookup when crossing a block.
+- Result integrity: exact ELF/input checksum, configuration ID, tool and upstream revision, exit code, expected benchmark checksum. Native instruction/decode cache state is left unchanged; the optional observer does not mutate the architectural state. With `--swcache_blocks=0` no observer or sidecar runs (uncached baseline); model capacity is 1..1024 blocks (maximum 32 KiB). Default lookup penalty = 40 modeled cycles per entry, transfer = 20 modeled cycles per miss; report sensitivity rather than hardware claims.
 
 ## Artifact/figure index
 | Report item | Source data | Reproduction command | Status |

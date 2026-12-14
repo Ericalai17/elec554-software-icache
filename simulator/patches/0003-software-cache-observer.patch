@@ -1,0 +1,242 @@
+diff --git a/riscv/BUILD b/riscv/BUILD
+index 8190f50..0bfcd32 100644
+--- a/riscv/BUILD
++++ b/riscv/BUILD
+@@ -1320,6 +1320,7 @@ cc_binary(
+     name = "rv32g_sim",
+     srcs = [
+         "rv32g_sim.cc",
++        "software_icache.h",
+     ],
+     copts = ["-O3"],
+     deps = [
+diff --git a/riscv/riscv_top.cc b/riscv/riscv_top.cc
+index 7ef1c79..d30f712 100644
+--- a/riscv/riscv_top.cc
++++ b/riscv/riscv_top.cc
+@@ -380,11 +380,19 @@ absl::StatusOr<int> RiscVTop::Step(int num) {
+     counter_num_instructions_.Increment(1);
+     // Get the next pc value.
+     auto pc_val = state_->pc_operand()->AsUint64(0);
+-    if (state_->branch()) {
++    const bool taken = state_->branch();
++    if (taken) {
+       state_->set_branch(false);
+       AddToBranchTrace(pc, pc_val);
+       next_pc = pc_val;
+     }
++    if (software_icache_observer_ && !paused_) {
++      const std::string opcode = rv_decoder_->GetOpcodeName(inst->opcode());
++      const bool direct = taken && (opcode == "Jal" || opcode == "Beq" ||
++          opcode == "Bne" || opcode == "Blt" || opcode == "Bge" ||
++          opcode == "Bltu" || opcode == "Bgeu");
++      software_icache_observer_(pc, next_pc, taken, direct);
++    }
+     if (!paused_) {
+       pc = next_pc;
+       continue;
+@@ -484,11 +492,19 @@ absl::Status RiscVTop::Run() {
+       counter_num_instructions_.Increment(1);
+       // Get the next pc value.
+       uint64_t pc_val = pc_operand->AsUint64(0);
+-      if (state_->branch()) {
++      const bool taken = state_->branch();
++      if (taken) {
+         state_->set_branch(false);
+         AddToBranchTrace(pc, pc_val);
+         next_pc = pc_val;
+       }
++      if (software_icache_observer_ && !paused_) {
++        const std::string opcode = rv_decoder_->GetOpcodeName(inst->opcode());
++        const bool direct = taken && (opcode == "Jal" || opcode == "Beq" ||
++            opcode == "Bne" || opcode == "Blt" || opcode == "Bge" ||
++            opcode == "Bltu" || opcode == "Bgeu");
++        software_icache_observer_(pc, next_pc, taken, direct);
++      }
+       if (!paused_) {
+         pc = next_pc;
+         continue;
+diff --git a/riscv/riscv_top.h b/riscv/riscv_top.h
+index c4d58bd..2606746 100644
+--- a/riscv/riscv_top.h
++++ b/riscv/riscv_top.h
+@@ -17,7 +17,9 @@
+ 
+ #include <cstddef>
+ #include <cstdint>
++#include <functional>
+ #include <string>
++#include <utility>
+ #include <vector>
+ 
+ #include "absl/container/flat_hash_map.h"
+@@ -174,6 +176,11 @@ class RiscVTop : public generic::Component, public RiscVDebugInterface {
+ 
+   Cache* icache() const { return icache_; }
+   Cache* dcache() const { return dcache_; }
++  // Optional accounting callback. Does not change RV32 program execution.
++  void SetSoftwareICacheObserver(
++      std::function<void(uint64_t, uint64_t, bool, bool)> observer) {
++    software_icache_observer_ = std::move(observer);
++  }
+ 
+  private:
+   // Initialize the top.
+@@ -254,6 +261,7 @@ class RiscVTop : public generic::Component, public RiscVDebugInterface {
+   Cache* dcache_ = nullptr;
+   Cache* icache_ = nullptr;
+   DataBuffer* inst_db_ = nullptr;
++  std::function<void(uint64_t, uint64_t, bool, bool)> software_icache_observer_;
+   // Watchpoint info.
+   uint64_t last_watchpoint_address_ = 0;
+   generic::AccessType last_watchpoint_access_type_ = AccessType::kNone;
+diff --git a/riscv/rv32g_sim.cc b/riscv/rv32g_sim.cc
+index 4692495..f10ab6a 100644
+--- a/riscv/rv32g_sim.cc
++++ b/riscv/rv32g_sim.cc
+@@ -63,6 +63,7 @@
+ #include "riscv/riscv_register_aliases.h"
+ #include "riscv/riscv_state.h"
+ #include "riscv/riscv_top.h"
++#include "riscv/software_icache.h"
+ #include "src/google/protobuf/text_format.h"
+ 
+ using ::mpact::sim::generic::CoreDebugInterface;
+@@ -88,6 +89,9 @@ ABSL_FLAG(bool, i, false, "Interactive mode");
+ ABSL_FLAG(bool, interactive, false, "Interactive mode");
+ // Flag for destination directory of proto file.
+ ABSL_FLAG(std::string, output_dir, "", "Output directory");
++ABSL_FLAG(int, swcache_blocks, 0, "Software-cache capacity in 32-byte blocks (0 disables)");
++ABSL_FLAG(int, swcache_lookup_cycles, 40, "Modeled cycles per runtime lookup");
++ABSL_FLAG(int, swcache_dram_cycles, 20, "Modeled cycles per block miss");
+ ABSL_FLAG(bool, semihost_htif, false, "HTIF semihosting");
+ ABSL_FLAG(bool, semihost_arm, false, "ARM semihosting");
+ // The RiscV gcc compiler bare metal library does not initialize the stack
+@@ -321,6 +325,22 @@ int main(int argc, char** argv) {
+   }
+ 
+   RiscVTop riscv_top("RiscV32Sim", &rv_state, rv_decoder);
++  const int sw_blocks = absl::GetFlag(FLAGS_swcache_blocks);
++  const int lookup_cycles = absl::GetFlag(FLAGS_swcache_lookup_cycles);
++  const int dram_cycles = absl::GetFlag(FLAGS_swcache_dram_cycles);
++  if (sw_blocks < 0 || sw_blocks > 1024 || lookup_cycles < 0 || dram_cycles < 0) {
++    std::cerr << "Invalid software cache capacity/cost (max 1024 blocks = 32 KiB)\n";
++    return -1;
++  }
++  std::unique_ptr<elec554::SoftwareICache> software_cache;
++  if (sw_blocks > 0) {
++    software_cache = std::make_unique<elec554::SoftwareICache>(
++        sw_blocks, lookup_cycles, dram_cycles);
++    riscv_top.SetSoftwareICacheObserver(
++        [&software_cache](uint64_t pc, uint64_t next, bool taken, bool direct) {
++          software_cache->Observe(pc, next, taken, direct);
++        });
++  }
+ 
+   if (!absl::GetFlag(FLAGS_icache).empty()) {
+     ComponentValueEntry icache_value;
+@@ -561,6 +581,26 @@ int main(int argc, char** argv) {
+     proto_file << serialized;
+     proto_file.close();
+   }
++  if (software_cache) {
++    const auto& s = software_cache->stats();
++    const std::string path = (FLAGS_output_dir.CurrentValue().empty() ? "./" :
++        FLAGS_output_dir.CurrentValue() + "/") + file_basename + ".swcache.json";
++    std::ofstream out(path);
++    if (!out) { std::cerr << "Failed to write " << path << "\n"; return -1; }
++    const auto base = riscv_top.counter_num_cycles()->GetValue();
++    out << "{\"block_bytes\":32,\"capacity_blocks\":" << sw_blocks
++        << ",\"entries\":" << s.entries << ",\"lookups\":" << s.lookups
++        << ",\"hits\":" << s.hits << ",\"misses\":" << s.misses
++        << ",\"transfers\":" << s.transfers
++        << ",\"direct_exits\":" << s.direct_exits
++        << ",\"indirect_exits\":" << s.indirect_exits
++        << ",\"sequential_entries\":" << s.sequential_entries
++        << ",\"evictions\":" << s.evictions
++        << ",\"lookup_cycles\":" << s.modeled_lookup_cycles
++        << ",\"dram_cycles\":" << s.modeled_dram_cycles
++        << ",\"base_cycles\":" << base << ",\"modeled_cycles\":"
++        << base + s.modeled_lookup_cycles + s.modeled_dram_cycles << "}\n";
++  }
+ 
+   // Cleanup.
+   auto status = riscv_top.ClearAllSwBreakpoints();
+diff --git a/riscv/software_icache.h b/riscv/software_icache.h
+new file mode 100644
+index 0000000..d57f31d
+--- /dev/null
++++ b/riscv/software_icache.h
+@@ -0,0 +1,72 @@
++// Copyright 2026. Simulator-level accounting model; does not rewrite RV32 code.
++#ifndef ELEC554_SOFTWARE_ICACHE_H_
++#define ELEC554_SOFTWARE_ICACHE_H_
++
++#include <cstddef>
++#include <cstdint>
++#include <deque>
++#include <unordered_set>
++
++namespace elec554 {
++struct CacheStats {
++  uint64_t entries = 0;
++  uint64_t lookups = 0;
++  uint64_t hits = 0;
++  uint64_t misses = 0;
++  uint64_t transfers = 0;
++  uint64_t direct_exits = 0;
++  uint64_t indirect_exits = 0;
++  uint64_t sequential_entries = 0;
++  uint64_t evictions = 0;
++  uint64_t modeled_lookup_cycles = 0;
++  uint64_t modeled_dram_cycles = 0;
++};
++
++// Eight 32-bit instructions per fixed aligned block. Cache only instruction
++// *identities*, not instruction bytes: the MPACT decoder/executor is untouched.
++class SoftwareICache {
++ public:
++  SoftwareICache(size_t capacity, uint64_t lookup_cost, uint64_t dram_cost)
++      : capacity_(capacity), lookup_cost_(lookup_cost), dram_cost_(dram_cost) {}
++
++  void Observe(uint64_t pc, uint64_t next_pc, bool taken, bool direct) {
++    if (!started_) { Entry(Block(pc)); started_ = true; }
++    if (taken) {
++      if (direct) ++stats_.direct_exits;
++      else ++stats_.indirect_exits;
++    }
++    if (Block(pc) != Block(next_pc)) {
++      ++stats_.transfers;
++      if (!taken) ++stats_.sequential_entries;
++      Entry(Block(next_pc));
++    }
++  }
++  const CacheStats& stats() const { return stats_; }
++  static uint64_t Block(uint64_t address) { return address & ~uint64_t{31}; }
++
++ private:
++  void Entry(uint64_t block) {
++    ++stats_.entries;
++    ++stats_.lookups;
++    stats_.modeled_lookup_cycles += lookup_cost_;
++    if (resident_.count(block)) { ++stats_.hits; return; }
++    ++stats_.misses;
++    stats_.modeled_dram_cycles += dram_cost_;
++    if (capacity_ == 0) return;  // Zero capacity is an uncached edge case.
++    if (resident_.size() >= capacity_) {
++      resident_.erase(order_.front());
++      order_.pop_front();
++      ++stats_.evictions;
++    }
++    resident_.insert(block);
++    order_.push_back(block);
++  }
++  size_t capacity_;
++  uint64_t lookup_cost_, dram_cost_;
++  bool started_ = false;
++  CacheStats stats_;
++  std::unordered_set<uint64_t> resident_;
++  std::deque<uint64_t> order_;
++};
++}  // namespace elec554
++#endif  // ELEC554_SOFTWARE_ICACHE_H_
