@@ -1,0 +1,18 @@
+# Installed upstream and Bazel output are reproducible, not vendored.
+simulator/mpact-riscv/
+**/bazel-*
+*.elf
+*.o
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+.tools/
+# Keep original simulator counter exports and CSV in results/raw.
