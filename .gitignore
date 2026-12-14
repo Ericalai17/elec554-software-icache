@@ -15,6 +15,6 @@ __pycache__/
 *.pyc
 .venv/
 .tools/
-# Published historical Phase I raw data remain tracked. New executable-runtime
-# captures are local reproducible artifacts; commit compact references instead.
+# Executable-runtime captures are local reproducible artifacts; commit compact
+# references instead. Superseded Phase I artifacts have been removed.
 results/raw/runtime-p2-*/

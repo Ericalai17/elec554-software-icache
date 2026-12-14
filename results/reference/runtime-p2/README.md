@@ -26,10 +26,17 @@ under `simulator/mpact-riscv/bazel-bin/riscv/`. Use a new output directory.
 
 Full generated ELFs, images, maps, manifests, raw protos and logs remain local and
 are ignored by Git. The recorded proto filenames identify files in that local
-capture; they are not links to tracked files. Historical Phase I raw data already
-published in Git are unchanged. Same binaries/configuration/inputs should yield
+capture; they are not links to tracked files. Superseded Phase I data and model
+code were removed in a separate cleanup commit; Git history retains prior versions. Same binaries/configuration/inputs should yield
 the same simulator counters; wall time, timestamps, paths and rebuilt ELF hashes
 can differ across environments or compiler versions.
+
+After removing the obsolete observer, a rebuilt simulator reran all 16 cases in
+local `results/raw/runtime-p2-phase1-removal-20261214/`: all PASS, with every native
+instruction/cycle count matching this reference. Original reference version/hash
+metadata are retained as capture-time provenance, not relabeled as the new build.
+This regression comparison used different simulator builds, not an identical-build
+variance experiment.
 
 The earlier local `runtime-p2-20261214T195528Z` capture had a classification bug:
 PASS was checked only on stdout, but the simulator prints it on stderr. It is not

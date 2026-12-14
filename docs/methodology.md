@@ -1,20 +1,48 @@
-# Methodology and artifact index
+# Executable-runtime methodology
 
-## Scope and reproducibility
-Model a software-managed instruction-block cache in MPACT-RiscV RV32, not native code rewriting or actual hardware-cache energy. Fix program binaries, inputs, native simulator options and decoder behavior across comparisons. Distinguish architectural instruction/cycle counts from extra **modeled** lookup, transfer, installation and invalidation cycles. Use a default eight 32-bit instruction/32-byte aligned block and sweep resident block count; note any limitations due to code layout or compressed instructions.
+## Scope
+Post-link RV32IM ELF rewriting, not a pre-link relocatable-object rewriter.
+The transformer emits eight-word blocks with distinct trap exits, virtual return
+links and destination maps. The resident RV32 manager actually copies those words
+to FIFO SRAM slots, executes `fence.i`, dispatches machine-mode `ebreak` traps and
+restores application registers. Direct chaining is not yet implemented.
 
-## Data dictionary
-- Baseline: simulator execution without software-cache accounting; native icache disabled.
-- No-chain/chain: same cache and replacement policy; only eligible **cross-block** direct taken branch/jump/call lookups bypassed on a valid linked target. The key is `(source exit PC, exact destination PC)` with both source and target resident generation IDs. Indirect jumps/returns always fall back to lookup; non-taken branches do not enter a new block unless the sequential PC crosses a 32-byte boundary. This is metadata-only chaining, not back-patching.
-- FIFO/flush: evict oldest block vs clear all resident blocks when full. Invalidate links when source/destination leaves residency; generation checks assert stale links are never reused. `invalidations` counts all dropped links; FIFO charges configurable default 24 cycles per link, whereas flush drops all links without per-link unchaining penalty. `links_installed` charges configurable default 2 cycles per link; flush cost and metadata traversal work are otherwise unmodeled. Link creation after a miss is suppressed if loading the target evicts the source.
-- Counters: native executed instructions/`num_cycles` from `<benchmark>.proto`; software model JSON counts `entries`, `lookups`, `hits`, `misses`, `transfers`, `direct_exits`, `indirect_exits`, `sequential_entries`, `evictions`, `flushes`, `flushed_blocks`, `link_hits`, `links_installed`, `invalidations` and modeled `lookup_cycles`, `dram_cycles`, `install_cycles`, `invalidation_cycles`, `modeled_cycles`. Invariants: `entries = lookups + link_hits` and `lookups = hits + misses`. Accounting occurs at first instruction and every cross-block transition, including sequential boundaries. A taken transfer *within* a resident aligned block counts as an exit but has no cache lookup. A final halt does not prefetch next code. Indirect exits use normal lookup when crossing a block.
-- Result integrity: a pinned SHA256 fingerprint of the ELF entry point and ordered loadable segments/metadata in `preprocessing/benchmark-load-images.json`; current whole-file ELF SHA256 recorded separately for provenance (non-loadable GCC temporary-object symbol names can vary between clones). Hold each rebuilt ELF constant within the matched run, compare native baseline counters and expected benchmark checksum, and record configuration ID, tool and upstream revision and exit code. Native instruction/decode cache state is left unchanged; the optional observer does not mutate the architectural state. With `--swcache_blocks=0` no observer or sidecar runs (uncached baseline); model capacity is 1..1024 blocks (maximum 32 KiB). Default lookup penalty = 40 modeled cycles per performed lookup (linked entries skip it), transfer = 20 modeled cycles per miss; report sensitivity rather than hardware claims.
+The superseded metadata-only model, its sweep and report have been removed.
+Historical log entries describe that old work, not the current mechanism.
 
-## Artifact/figure index
-| Report item | Source data | Reproduction command | Status |
-| --- | --- | --- | --- |
-| Baseline table | `results/raw/baseline/manifest.json`, `<bench>.proto` | `RISCV_GCC=... bash benchmarks/build.sh`; `rv32g_sim --exit_on_tohost --output_dir=results/raw/baseline benchmarks/<bench>.elf` | 4/4 PASS |
-| Cycles/lookup/miss/link/invalidation figures | `results/raw/sweep-2026-12-14-1/summary.csv`, `results/figures/*.pdf` | `.venv/bin/python preprocessing/plot_results.py results/raw/sweep-2026-12-14-1/summary.csv --figures results/figures --dram-cost 20` | Generated |
-| Sensitivity/cost table | `results/raw/sweep-2026-12-14-1/summary.csv`, per-case `invocation.json`, `*.proto`, `*.swcache.json` | `.venv/bin/python preprocessing/run_sweep.py --out results/raw/sweep-2026-12-14-1 --capacities 2 8 32 --dram-costs 15 20 --lookup-cost 40 --install-cost 2 --invalidate-cost 24` | 96 PASS |
+## Reproduction and interpretation
+1. Follow root setup instructions; build benchmarks and the patched simulator.
+2. Run `python3 -m unittest discover -s preprocessing/tests -v` (10 tests when
+   required compiler/simulator tools are installed).
+3. Run `python3 preprocessing/run_runtime_p2.py --out results/raw/runtime-p2-NEW-ID`.
+   Never overwrite an earlier local capture. The runner currently requires the
+   local `.tools` GCC installation.
+4. Require PASS on stdout or stderr, exit 0 and a native `.proto` for each case.
+   Compare original workload checksums with transformed execution; unknown
+   indirect destinations and unsupported transforms must fail explicitly.
 
-After each run append a corresponding `docs/project-log.md` entry; preserve failures and regenerate aggregate outputs rather than editing raw files.
+The twelve transformed cases are four workloads × capacities 1/2/8; four controls
+execute the original ELFs. Native `num_instructions` and `num_cycles` include all
+executed manager/trap overhead. Here cycles equal instructions: there is no
+hardware SRAM/DRAM latency measurement. Keep upstream `--icache` unset.
+
+Same binaries/configuration/inputs should give deterministic simulator counters;
+wall time, timestamps, paths and toolchain-dependent ELF hashes can vary. No
+repeated-identical-run variance study has yet been performed. Whole-file hashes
+include metadata; `preprocessing/elf_fingerprint.py` remains a shared utility for
+comparing entry point and ordered loadable segments independently of symbols.
+
+## Evidence and limits
+Tracked `results/reference/runtime-p2/` contains compact outcomes, ELF hashes,
+native counter values and capture-time tool/source versions. Full generated ELFs,
+images, maps, invocations, protos and logs are local ignored captures. The initial
+capture classified PASS-on-stderr incorrectly; the corrected reference is from
+`runtime-p2-20261214T195607Z`.
+
+PASS plus static inspection is not proof of exclusive SRAM instruction fetch.
+Fetch-region tracing and resident-counter export remain open. Fixed memory map,
+RWX segments, disabled interrupts, unsupported nested traps/CSRs and hidden
+relative code pointers are documented in `runtime/README.md` and
+`preprocessing/README.md`. Do not present these limitations as already solved.
+Append commands, observed failures/successes and AI contributions to the project
+log; generate new references from new captures rather than editing raw evidence.

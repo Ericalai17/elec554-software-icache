@@ -11,6 +11,12 @@ actual=$(git -C "$checkout" rev-parse HEAD)
 if [ "$actual" != "$revision" ]; then
   git -C "$checkout" checkout "$revision"
 fi
+# Removing a patch file cannot undo an already-patched ignored checkout. Refuse
+# legacy observer code instead of silently retaining it or resetting user edits.
+if grep -q 'software_icache_observer_' "$checkout/riscv/riscv_top.h"; then
+  echo "Legacy Phase I observer checkout detected. Move $checkout aside and rerun bootstrap." >&2
+  exit 1
+fi
 for patch in simulator/patches/*.patch; do
   if git -C "$checkout" apply --reverse --check "$PWD/$patch" 2>/dev/null; then
     echo "Already applied: $patch"

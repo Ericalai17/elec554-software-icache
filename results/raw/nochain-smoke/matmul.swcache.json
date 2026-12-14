@@ -1,1 +1,0 @@
-{"block_bytes":32,"capacity_blocks":32,"entries":89,"lookups":89,"hits":80,"misses":9,"transfers":88,"direct_exits":80,"indirect_exits":2,"sequential_entries":54,"evictions":0,"lookup_cycles":3560,"dram_cycles":180,"base_cycles":744,"modeled_cycles":4484}

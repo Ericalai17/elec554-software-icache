@@ -42,35 +42,34 @@ index 9782702..6172b6d 100644
    RiscVIalign ialign_ = RiscVIalign::kAuto;
  
    // Handles to frequently used CSRs.
-
 diff --git a/riscv/riscv_top.cc b/riscv/riscv_top.cc
+index 7ef1c79..1a9e7d2 100644
 --- a/riscv/riscv_top.cc
 +++ b/riscv/riscv_top.cc
-@@ -295,6 +295,9 @@
+@@ -295,6 +295,8 @@ absl::Status RiscVTop::StepPastBreakpoint() {
    counter_opcode_[real_inst->opcode()].Increment(1);
    counter_num_instructions_.Increment(1);
    real_inst->DecRef();
-+  // A FENCE.I retires before invalidating decoded code; do not release the
-+  // instruction while ExecuteInstruction is still using it.
++  // Invalidate only after retirement: execution may still use the decode object.
 +  if (state_->TakeFenceIPending()) rv_decode_cache_->InvalidateAll();
    // Re-enable the breakpoint.
    (void)rv_action_point_manager_->ap_memory_interface()
        ->WriteBreakpointInstruction(bpt_pc);
-@@ -378,6 +381,8 @@
+@@ -378,6 +380,8 @@ absl::StatusOr<int> RiscVTop::Step(int num) {
      // Update counters.
      counter_opcode_[inst->opcode()].Increment(1);
      counter_num_instructions_.Increment(1);
-+    // Newly copied/modified SRAM instructions must be decoded on next fetch.
++    // Newly copied SRAM instructions must be decoded on the next fetch.
 +    if (state_->TakeFenceIPending()) rv_decode_cache_->InvalidateAll();
      // Get the next pc value.
      auto pc_val = state_->pc_operand()->AsUint64(0);
-     const bool taken = state_->branch();
-@@ -490,6 +495,8 @@
+     if (state_->branch()) {
+@@ -482,6 +486,8 @@ absl::Status RiscVTop::Run() {
        // Update counters.
        counter_opcode_[inst->opcode()].Increment(1);
        counter_num_instructions_.Increment(1);
-+      // The current instruction has retired; discard any stale cached decode.
++      // Discard stale decoded words after the current instruction retires.
 +      if (state_->TakeFenceIPending()) rv_decode_cache_->InvalidateAll();
        // Get the next pc value.
        uint64_t pc_val = pc_operand->AsUint64(0);
-       const bool taken = state_->branch();
+       if (state_->branch()) {

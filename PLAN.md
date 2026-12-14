@@ -1,45 +1,30 @@
-# Software-Managed Instruction Cache: Phase I Model Plan
+# Executable RV32 Software Instruction Cache — Current Plan
 
-> Superseded for the new executable-preprocessing objective by [`plans/riscv-binary-preprocessing.md`](plans/riscv-binary-preprocessing.md). This completed checklist covers only the preliminary simulator-level metadata model, not offline binary rewriting.
+The active, user-approved plan and checkpoint status live in
+[`plans/riscv-binary-preprocessing.md`](plans/riscv-binary-preprocessing.md).
+The former metadata-only Phase I implementation, data, plots and report were
+removed at the user's request. Historical decisions remain in Git and the
+append-only [`docs/project-log.md`](docs/project-log.md); they are not current
+implementation or report claims.
 
-## Context
-Replicate and evaluate the software instruction cache proposed in `Actionable Implementation Plan_ Replicating Software-Based Instruction Caching for Embedded Processors.md`. The working directory contains the proposal, rubric screenshot, preliminary report, and supplied LaTeX template archive; there is no simulator or implementation yet. The screenshot's rubric allocates 5 points to title, 10 to authors, 10 to abstract, 50 to project write-up, 10 to references, 10 to an IEEE-conference-format report of at least five pages, and 5 to describing agents/LLMs used and the experience. Expanded wording supplied by the user: title may be serious or fun/clever; include **each author's email and net ID**; abstract must be **one paragraph**; if there is code or data, provide a **GitHub repository or Google Drive link**. No extra wording was supplied for the other three criteria. `prelim_report.pdf` identifies the authors (names and emails below), and `IEEE Conference LaTex Template.zip` contains `IEEEtran.cls` and `conference_101719.tex`. The preliminary report's Project II promises an emulator-level chaining comparison with FIFO/flush and variable capacity; it references **icacheMips/MIPS**, which must be explicitly updated to **MPACT-RiscV/RV32** in this final project. Project I (Apple Neural Engine) is not part of this plan.
+## Current status
+- P1: real post-link RV32IM ELF transformation complete; eight static/CLI tests.
+- P2: resident FIFO loader/trap dispatcher executes transformed SRAM blocks;
+  twelve workload/capacity configurations and four baseline controls pass.
+  Two additional executable fixtures pass. Explicit fetch-provenance traces and
+  automatic runtime-counter export remain open.
+- P3: direct exit patching/chaining and FIFO/flush unchaining pending.
+- P4: matched comparison matrix, reproducibility checks and new IEEE report pending.
 
-## Approach
-- Target a **core prototype using Google's MPACT-RiscV (MPACT-Sim-based) RV32G simulator**, portable across Linux and Windows WSL: reproducible baseline, no-chaining cache, direct chaining, and flush/FIFO; prioritize correctness and instrumentation before stretch features. Implement an explicitly labeled **simulator-level model** of software-managed blocks, link redirection and timing rather than patching executable RV32 instructions. This is a RISC-V adaptation, **not a literal MIPS reproduction**; the report must distinguish modeled behavior from actual code rewriting and a hardware-cache comparison. Model = existing instruction counter/cycle baseline + explicitly counted lookup, DRAM-transfer, install and invalidation costs; record and sensitivity-test assumed costs (e.g. 40-cycle lookup and 15–20-cycle DRAM fetch), not claim real hardware cycles or energy. Treat quoted effort estimates and speedups as hypotheses until measured.
-- Maintain an **append-only project log** at `docs/project-log.md`: make an entry after **every checklist step and material experiment/fix** with UTC time, owner/step ID, command + flags, environment/commit, decisions/assumptions, tests and observed outputs, paths to raw/derived artifacts, failures and retries, and AI/agent prompts or assistance plus human verification. Mark checkpoints even for failed or skipped work. Keep a `docs/methodology.md` artifact/figure index mapping each report table or figure to input CSV and exact invocation; never replace raw results silently.
-- Prepare an IEEE-conference-format report (at least five pages) using the provided IEEEtran template, with a title; authors **Ayaan Riaz (akr6@rice.edu; akr6), YinChuan Lai (yl505@rice.edu; yl505), Jared Lai (jl668@rice.edu; jl668)** and their Rice affiliations (names, emails and net IDs confirmed by user); a one-paragraph abstract; methods, implementation, experiments, results and limitations; references; a working code/data GitHub or Drive link; and an explicit AI-use/experience statement. Cite the primary paper, simulator, and tools with verified bibliographic details.
+## Requirements to preserve
+Linux/Windows WSL, pinned MPACT-RiscV, reproducible scripts, compact tracked
+reference results/tool/source versions, local ignored full raw artifacts, and an
+append-only project log. No hardware timing/energy claims from native simulator
+instruction counts. Reject unsupported constructs rather than corrupt code.
+Do not push until the user authorizes publication.
 
-## Files to modify / create (provisional)
-- `PLAN.md`: reviewed plan and step checklist.
-- Proposed `docs/project-log.md`: chronological implementation and AI-use record.
-- Proposed `docs/methodology.md`: reproducibility notes, assumptions, and artifact index.
-- `simulator/`: `README.md`, `UPSTREAM_VERSION.md`, tracked `patches/` and bootstrap/build instructions; `simulator/mpact-riscv/` is a locally installed checkout of pinned MPACT-RiscV (MPACT-Sim via Bazel dependencies), ignored by the outer Git repo. Keep simulator extensions reproducible as tracked patches applied to the pinned checkout; do not rely on unpublished edits in a nested Git clone. No MIPS simulator.
-- `preprocessing/`: Python scripts for build/benchmark preparation, optional RV32 ELF metadata or block map, experiment runs, CSV summaries/figures; **no binary rewriting** in the core model.
-- `report/`: extracted files from `IEEE Conference LaTex Template.zip` (`IEEEtran.cls`, adapted `conference_101719.tex` as `main.tex`, figure sources, bibliography, and build instructions); final PDF built here.
-- `benchmarks/`: four RV32 bare-metal C workloads plus startup/linker support as needed; `results/`: configuration manifests, raw run data and processed tables/plots; root `README.md` with Linux/WSL reproduction instructions and final GitHub link. Publish the project to the user's GitHub only during implementation, after confirming account/repository and receiving any required authentication/approval; verify the public link before report submission.
-
-## Reuse
-- Existing proposal: `Actionable Implementation Plan_ Replicating Software-Based Instruction Caching for Embedded Processors.md` (design and parameter matrix).
-- Existing rubric screenshot: `Screenshot 2026-12-14 112505.png` (report requirements); `prelim_report.pdf` (Project II scope, authors, starting references); `IEEE Conference LaTex Template.zip` (IEEEtran layout; do not modify the archive). PDF extraction tool lacks `pdfplumber` here; `pdftotext` can read the prelim without installing dependencies.
-- No local source or reusable functions have been found yet. Google's [MPACT-RiscV README](https://github.com/google/mpact-riscv) identifies `simulator/riscv/riscv_top.{cc,h}` as top-level control and `simulator/riscv/rv32g_sim.cc` as its RV32 entry point. [Top-level source](https://raw.githubusercontent.com/google/mpact-riscv/main/riscv/riscv_top.cc) already implements `Step`, `Run`, `ICacheFetch`, instruction/cycle counters, and a `DecodeCache`; [RV32 entry point](https://raw.githubusercontent.com/google/mpact-riscv/main/riscv/rv32g_sim.cc) already loads ELF, supports `--exit_on_ecall`, `--icache` and `--output_dir`, and exports counters as text-protobuf. Reuse these hooks and ELF loader rather than recreating execution control. Existing `util::Cache` and decoded-instruction cache are **distinct** from the proposed software-managed cache; run the experiment with native `--icache` disabled unless explicitly used for a separately labeled reference baseline.
-
-## Steps
-- [x] Initialize root Git project with `simulator/`, `preprocessing/`, `report/`, `benchmarks/`, `results/`, `docs/` and `.gitignore`; include a log template, methodology/artifact index, rubric checklist and report outline. Record upstream revision, Linux/WSL tool versions and choices. Ignore local checkout/build artifacts; publish reproducible patch(es) and lockfile.
-- [x] Bootstrap pinned MPACT-RiscV under `simulator/mpact-riscv/` using Bazel/Java and a Linux/WSL RV32 toolchain; build/test the upstream RV32 simulator. Compile/run four correct-output bare-metal RV32 benchmarks, save input seeds/expected checksums and baseline exported counters (ELF binaries may be regenerated rather than versioned). Confirm an FSM workload actually produces its intended control-flow pattern via disassembly.
-- [x] Add an **independent** software-cache model (aligned eight-word/32-byte blocks, adjustable capacity under a declared SRAM budget), no chaining, and counters for block entries, lookups, hits, misses, transfers and modeled cycle components. Route all relevant block entries through one common accounting path; count sequential crossings consistently, direct-transfer exits explicitly, and indirect exits via normal lookup. Keep unmodified RV32 instruction execution and native decoded-instruction caching constant across modes; validate outputs and counter invariants.
-- [x] Add simulator-level chaining for direct taken branches/jumps and direct calls (link key includes source exit, destination and resident generation); do not chain indirect returns in core. Add full flush and FIFO eviction with invalidation of links to/from evicted blocks; assert links never point to evicted generations. Treat 16-word blocks, indirect pre-screening, autoload, and pinning as stretch goals.
-- [x] Use `preprocessing/` to run four benchmarks against matched no-chain/chain × flush/FIFO × multiple cache capacities (fixed eight-word blocks) plus uncached execution. Export CSV and original simulator counters with commit/tool versions, flags, input IDs, exit status and checksums; plot modeled cycles, miss/lookup counts, chain-hit rate and invalidation cost; sweep explicit cost assumptions and label derived cycles as modeled rather than measured hardware timing.
-- [x] Extract the supplied IEEEtran LaTeX template under `report/`; write/build/check the IEEE-format five-page-minimum report against every rubric item; preserve figures, evidence and citations. Create `elec554-software-icache` under the user's **confirmed authenticated GitHub account**, publish the tracked code, simulator patch, reproduction instructions and raw data, then verify that the final PDF's repo URL and clone/build/run steps work. Ask for permission/credentials when publishing requires it; never silently push to a different account.
-
-## Verification
-- Compare outputs of all benchmark variants with uncached baseline; test RV32 taken/not-taken direct branches, direct calls, indirect returns, zero/one-block capacity edges, links surviving unrelated FIFO evictions, invalidation on FIFO/flush, and counters on hand-checkable traces. RISC-V has no MIPS-style delay slot.
-- Record repeatable command/configuration and environment for every result; compare timing counters to small manually checked traces.
-- Build report PDF and verify at least five actual pages, IEEE conference layout from supplied template, title, all three authors/emails/net IDs, one-paragraph abstract, substantive technical write-up, cited references, verified GitHub URL and AI-use/experience statement. On a fresh Linux/WSL checkout, run bootstrap, Bazel tests, benchmarks and sweep and regenerate figures from published raw results.
-
-## Planning record (seed for `docs/project-log.md`)
-- 2026-12-14 UTC, PLAN-01: Read proposal, rubric screenshot and `prelim_report.pdf` (PDF text extracted with `pdftotext` because `pdfplumber` unavailable); inspected template archive listing. User chose MPACT-RiscV model, Linux/WSL portability, core chaining and FIFO/flush, all three prelim authors and `elec554-software-icache` repo. Sources: links in Reuse. No simulator installed or code executed yet; `/usr/bin/pdflatex` and `/usr/bin/gh` are available, Bazel and RV32 cross-compiler were not found on PATH. This plan was drafted with AI assistance; all simulator assumptions require validation before use.
-
-## Open decisions
-- Pin MPACT-RiscV/MPACT-Sim revisions and confirm RV32G program-loading, test and configuration pathways before implementation.
-- GitHub repository name is `elec554-software-icache`; confirm account ownership and push permissions during implementation and reserve the final URL placeholder until published.
+Final report: at least five IEEE conference pages; one-paragraph abstract;
+Ayaan Riaz (`akr6@rice.edu`, `akr6`), YinChuan Lai (`yl505@rice.edu`, `yl505`),
+Jared Lai (`jl668@rice.edu`, `jl668`), Rice affiliation; citations, public project
+link and explicit AI/agent-use discussion. Preserve the supplied IEEE template,
+proposal, rubric screenshot and preliminary report as source material.

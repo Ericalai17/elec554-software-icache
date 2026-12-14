@@ -1,19 +1,49 @@
-# Pinned MPACT-RiscV install and reproducible changes
+# Pinned MPACT-RiscV and instruction coherence
 
-`UPSTREAM_VERSION.md` records Google's exact MPACT-RiscV Git commit. Local checkout lives at `simulator/mpact-riscv/` and is ignored by the outer project. Do not commit a modified nested repository; record every upstream modification as a tracked patch in `simulator/patches/`. The outer project must remain sufficient to recreate the extension from a clean upstream checkout.
+`UPSTREAM_VERSION.md` pins upstream; the ignored nested checkout is
+`simulator/mpact-riscv/`. All necessary changes are tracked patches, not private
+nested-repository edits. Install Linux/WSL prerequisites from the root README,
+then run:
 
-Prerequisites: Linux/WSL, Java runtime, Bazelisk (`bazel`), C++ compiler, Python and RV32 bare-metal cross-compiler; details in root `README.md`.
-
-Bootstrap (once prerequisites are present):
 ```sh
-git clone https://github.com/google/mpact-riscv.git simulator/mpact-riscv
-git -C simulator/mpact-riscv checkout f221ddf1b7b7c9b12cf01a46c47e309efd871ac3
-# Apply tracked patches in lexical order when present:
-for p in simulator/patches/*.patch; do [ -f "$p" ] && git -C simulator/mpact-riscv apply "$(realpath "$p")"; done
-cp simulator/MODULE.bazel.lock simulator/mpact-riscv/MODULE.bazel.lock
-(cd simulator/mpact-riscv && CC=/usr/bin/gcc bazel build --repo_env=CC=/usr/bin/gcc //riscv:rv32g_sim && CC=/usr/bin/gcc bazel test --repo_env=CC=/usr/bin/gcc //riscv/test:riscv_top_test //riscv/test:riscv32_decoder_test //riscv/test:riscv_i_instructions_test)
+bash simulator/bootstrap.sh
+(cd simulator/mpact-riscv && CC=/usr/bin/gcc bazel test --repo_env=CC=/usr/bin/gcc \
+  //riscv/test:riscv_top_test //riscv/test:riscv32_decoder_test \
+  //riscv/test:riscv_i_instructions_test)
 ```
 
-The pinned checkout requests Bazel 8.6.0 via `.bazelversion` and MPACT-Sim module 1.0.3 via `MODULE.bazel`. GCC 14 needs compatibility patches: replace Clang-only `-ffp-model=strict` with `-frounding-math -ffp-contract=off`, and remove redundant inline-assembly output constraints on x86. These changes may differ in edge-case floating-point behavior from a Clang build; benchmarks use integer RV32IM only. `bazel test //riscv:all` has no tests at that label; use the three focused test labels above (all passed on Ubuntu 25.04). Any changed command should be logged in `docs/project-log.md`. `--icache` enables the upstream cache model and must remain unset for the independent software-cache experiment. Phase II adds `0004-fence-i-decode-cache.patch`: upstream `RiscVState::FenceI` was a no-op, so after an RV32 program copies/patches instruction bytes, `RiscVTop` must invalidate its decoded-instruction cache **after** the fence retires and before the next fetch. Do not invalidate the currently executing decoded instruction inside its semantic function. Regression fixture: `.tools/usr/bin/riscv64-unknown-elf-gcc -march=rv32im_zifencei -mabi=ilp32 -nostdlib -Wl,-T,benchmarks/link.ld simulator/tests/fence_i_selfmodify.S -o /tmp/fence_i_selfmodify.elf`, then `mkdir -p /tmp/elec554-fence-test && simulator/mpact-riscv/bazel-bin/riscv/rv32g_sim --exit_on_tohost --output_dir=/tmp/elec554-fence-test /tmp/fence_i_selfmodify.elf` must report PASS; replacing `fence.i` with `nop` must fail. This is decode-cache coherence only, not a cycle-accurate hardware I-cache model.
+Bazel 8.6.0 and MPACT-Sim 1.0.3 are selected by upstream. `0001` and `0002`
+provide GCC compatibility (floating-point flags/inline assembly); integer-only
+RV32IM workloads do not validate edge-case FP equivalence with Clang.
+`0004-fence-i-decode-cache.patch` now applies directly without the removed
+Phase I observer patch. Its numbering is retained for historical references.
+The observer, model flags, sidecar output and model tests have been removed.
 
-Generated simulator counter exports should be saved under `results/raw/`. Run `g++ -std=c++17 -I simulator/mpact-riscv simulator/tests/software_icache_test.cc -o /tmp/software_icache_test && /tmp/software_icache_test` for the standalone model invariants. Example: `simulator/mpact-riscv/bazel-bin/riscv/rv32g_sim --exit_on_tohost --swcache_blocks=32 --swcache_lookup_cycles=40 --swcache_dram_cycles=20 --output_dir=results/raw/nochain-smoke benchmarks/fsm.elf`; sidecar `fsm.swcache.json` records model counters while `fsm.proto` retains original simulator counters. `--swcache_blocks=0` (default) is the unmodified baseline; maximum 1024 blocks is 32 KiB. Optional model flags: `--swcache_chain=true`, `--swcache_policy=fifo|flush`, `--swcache_install_cycles=2`, `--swcache_invalidate_cycles=24`; lookup/DRAM costs default to 40/20. Chaining links only direct cross-block taken exits (`jal`, conditional branches) where both source and destination remain resident; indirect `jalr`/returns always fall back. Results are **modeled cycles**, not hardware measurements.
+If an existing ignored checkout still contains `software_icache_observer_`, move
+it aside and bootstrap a clean checkout. Bootstrap rejects such stale checkouts
+rather than silently keeping the removed model or discarding local changes.
+
+Upstream `FenceI` was a no-op. The coherence patch records a pending fence and
+invalidates decoded instructions **after retirement**, before the next fetch.
+Invalidating during the executing instruction's semantic function could release
+its decode object prematurely. This is simulator decode coherence, not hardware
+memory timing. Keep upstream `--icache` unset for the runtime experiment.
+
+## Executable fixtures
+
+From repository root, using a compiler on PATH (or an absolute local path):
+
+```sh
+riscv64-unknown-elf-gcc -march=rv32im_zicsr_zifencei -mabi=ilp32 -nostdlib \
+  -Wl,-T,benchmarks/link.ld simulator/tests/fence_i_selfmodify.S -o /tmp/fence-test.elf
+mkdir -p /tmp/elec554-fence-output
+simulator/mpact-riscv/bazel-bin/riscv/rv32g_sim --exit_on_tohost \
+  --output_dir=/tmp/elec554-fence-output /tmp/fence-test.elf
+```
+
+The fixture executes an address, changes its word, fences, then executes the same
+address again: PASS is required. Replacing `fence.i` with `nop` is a negative
+control and must fail. Compile/run `simulator/tests/ebreak_trap_dispatch.S` with
+the same ISA flags to verify machine-mode trap/`mret` behavior. See
+`runtime/README.md` for transformed execution and the Python integration tests.
+Generated runtime captures belong in ignored `results/raw/runtime-p2-*/` paths.

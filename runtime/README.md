@@ -55,6 +55,5 @@ An interrupted build leaves its directory for diagnosis rather than overwriting 
 `runtime_failure` are resident diagnostic symbols, **not automatically exported
 by the simulator**. Simulator `.proto` native instruction/cycle counts include
 all executed loader/trap/lookup overhead. They are not hardware SRAM/DRAM timing
-measurements; never combine them with Phase I observer counters as though both
-measured the same mechanism. P3 chaining, reverse-link invalidation and report
+measurements. The superseded metadata-only observer has been removed. P3 chaining, reverse-link invalidation and report
 revision remain separate checkpoints.
