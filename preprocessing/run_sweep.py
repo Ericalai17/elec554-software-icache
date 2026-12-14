@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 
+from elf_fingerprint import fingerprint
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FIELDS = ("block_bytes capacity_blocks chain policy lookup_cost dram_cost install_cost "
           "invalidate_cost entries lookups hits misses transfers direct_exits indirect_exits "
@@ -37,6 +39,17 @@ def run(args):
     out = ROOT / args.out
     if out.exists():
         raise SystemExit(f'{out} exists; choose a new --out to preserve raw data')
+    pinned = json.loads((ROOT / 'preprocessing/benchmark-load-images.json').read_text())
+    if pinned['method'] != 'elec554-rv32-load-image-v1' or set(pinned['benchmarks']) != set(manifest['benchmarks']):
+        raise RuntimeError('Benchmark load-image reference is incompatible with baseline manifest')
+    binaries = {}
+    for bench, expected in manifest['benchmarks'].items():
+        elf = ROOT / f'benchmarks/{bench}.elf'
+        digest = hashlib.sha256(elf.read_bytes()).hexdigest()
+        image_digest = fingerprint(elf)
+        if image_digest != pinned['benchmarks'][bench]:
+            raise RuntimeError(f'{bench}: ELF load image changed ({image_digest}); baseline is not comparable')
+        binaries[bench] = (elf, digest, image_digest)
     out.mkdir(parents=True)
     meta = {
         'timestamp_utc': dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -44,6 +57,8 @@ def run(args):
         'upstream_commit': manifest['upstream_commit'],
         'bazel': manifest['bazel_version'],
         'cross_compiler': manifest['cross_compiler'],
+        'load_image_method': pinned['method'],
+        'load_image_sha256': pinned['benchmarks'],
         'python': sys.version.split()[0],
         'command': ' '.join(sys.argv),
         'capacities_blocks': args.capacities,
@@ -57,10 +72,7 @@ def run(args):
     (out / 'run-manifest.json').write_text(json.dumps(meta, indent=2) + '\n')
     rows = []
     for bench, expected in manifest['benchmarks'].items():
-        elf = ROOT / f'benchmarks/{bench}.elf'
-        digest = hashlib.sha256(elf.read_bytes()).hexdigest()
-        if digest != expected['sha256']:
-            raise RuntimeError(f'{bench}: ELF checksum changed ({digest})')
+        elf, digest, image_digest = binaries[bench]
         baseline = (ROOT / f'results/raw/baseline/{bench}.proto').read_text()
         assert counter(baseline, 'num_cycles') == expected['cycles']
         assert counter(baseline, 'num_instructions') == expected['instructions']
@@ -81,7 +93,8 @@ def run(args):
                         proc = subprocess.run([str(sim), *flags], capture_output=True, text=True,
                                               timeout=args.timeout)
                         record = {'benchmark': bench, 'id': id_, 'argv': [str(sim), *flags],
-                                  'elf_sha256': digest, 'expected_checksum': expected['expected'],
+                                  'elf_sha256': digest, 'load_image_sha256': image_digest,
+                                  'expected_checksum': expected['expected'],
                                   'exit_status': proc.returncode, 'stdout': proc.stdout,
                                   'stderr': proc.stderr, 'input_id': 'constant-array/default'}
                         (directory / 'invocation.json').write_text(json.dumps(record, indent=2) + '\n')
@@ -98,14 +111,14 @@ def run(args):
                             ('base_cycles', 'lookup_cycles', 'dram_cycles',
                              'install_cycles', 'invalidation_cycles'))
                         rows.append({'id': id_, 'benchmark': bench, 'elf_sha256': digest,
-                                     'expected_checksum': expected['expected'],
+                                     'load_image_sha256': image_digest, 'expected_checksum': expected['expected'],
                                      'exit_status': proc.returncode, 'input_id': record['input_id'],
                                      'proto_path': str((directory / f'{bench}.proto').relative_to(ROOT)),
                                      **d})
                         print(id_, d['modeled_cycles'], flush=True)
     with (out / 'summary.csv').open('w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=['id', 'benchmark', 'elf_sha256',
-            'expected_checksum', 'exit_status', 'input_id', 'proto_path', *FIELDS])
+            'load_image_sha256', 'expected_checksum', 'exit_status', 'input_id', 'proto_path', *FIELDS])
         writer.writeheader()
         writer.writerows(rows)
     print(f'Completed {len(rows)} configurations. CSV: {out / "summary.csv"}')

@@ -7,5 +7,8 @@ for name in matmul qsort fib fsm; do
     -fno-builtin -fno-pic -msmall-data-limit=0 \
     -Wl,-T,benchmarks/link.ld \
     benchmarks/start.S "benchmarks/$name.c" -o "benchmarks/$name.elf"
+  # GCC gives the temporary start.S object a random name in the ELF symbol table.
+  # Print the whole-file hash for provenance and the pinned load-image hash for comparison.
   sha256sum "benchmarks/$name.elf"
+  python3 preprocessing/elf_fingerprint.py "benchmarks/$name.elf"
 done

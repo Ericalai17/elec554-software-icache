@@ -4,17 +4,18 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{url}
+\usepackage{balance}
 \begin{document}
 \title{When a Jump Can Skip a Lookup: A Reproducible Software Instruction Cache Model for RV32}
 \author{
 \IEEEauthorblockN{Ayaan Riaz}
-\IEEEauthorblockA{Department of Computer Science\\Rice University, Houston, TX\\akr6@rice.edu; Net ID: akr6}
+\IEEEauthorblockA{Department of Computer Science\\Rice University, Houston, TX\\akr6@rice.edu\\Net ID: akr6}
 \and
 \IEEEauthorblockN{YinChuan Lai}
-\IEEEauthorblockA{Department of Electrical and Computer Engineering\\Rice University, Houston, TX\\yl505@rice.edu; Net ID: yl505}
+\IEEEauthorblockA{Department of Electrical and\\Computer Engineering\\Rice University, Houston, TX\\yl505@rice.edu\\Net ID: yl505}
 \and
 \IEEEauthorblockN{Jared Lai}
-\IEEEauthorblockA{Department of Electrical and Computer Engineering\\Rice University, Houston, TX\\jl668@rice.edu; Net ID: jl668}
+\IEEEauthorblockA{Department of Electrical and\\Computer Engineering\\Rice University, Houston, TX\\jl668@rice.edu\\Net ID: jl668}
 }
 \maketitle
 \begin{abstract}
@@ -61,7 +62,7 @@ FSM & 2,258 & 31,678 & 22,252 & 29.8\%\\
 \end{table}
 
 \subsection{Workload checks}
-For the four uncached runs, the simulator reported 744, 2016, 39094 and 2258 retired instructions respectively; its native cycle counter matched these numbers. The software-cache observer left these values unchanged for all 96 parameter combinations and every workload returned \texttt{PASS}. Matching instruction counts are an important control: any modeled cycle difference must arise from the observer's cost components rather than from an altered program path. We also compare ELF SHA256 hashes against a baseline manifest so an unrecorded compiler change cannot silently enter a matched sweep.
+For the four uncached runs, the simulator reported 744, 2016, 39094 and 2258 retired instructions respectively; its native cycle counter matched these numbers. The software-cache observer left these values unchanged for all 96 parameter combinations and every workload returned \texttt{PASS}. Matching instruction counts are an important control: any modeled cycle difference must arise from the observer's cost components rather than from an altered program path. We also compare SHA256 fingerprints of loaded ELF segments and entry-point metadata with a pinned baseline, so an unrecorded change to executed code cannot silently enter a matched sweep. Whole-file hashes remain in the raw record for provenance but may vary with non-loadable linker metadata.
 
 \section{Simulator-Level Cache Model}
 \subsection{Block entry and costs}
@@ -80,6 +81,11 @@ The configured code store contains 2, 8, or 32 blocks (64, 256, or 1024 bytes), 
 \caption{Total estimated cycles at $D=20$: native simulation plus separately counted policy costs. Each panel has FIFO/flush with direct chaining enabled/disabled. These are not measured hardware cycles.}
 \label{fig:cycles}
 \end{figure*}
+\begin{figure*}[t]
+\centering\includegraphics[width=.87\textwidth]{../results/figures/misses.pdf}
+\caption{Modeled block misses by workload, capacity and policy at $D=20$. Chaining changes lookup overhead but not the residency trace in this model, so paired miss counts coincide.}
+\label{fig:misses}
+\end{figure*}
 
 \subsection{Replacement and link safety}
 FIFO evicts the oldest resident block and removes every link whose source or target belongs to that block. We count each removed link as an invalidation and assign the configured unchaining penalty. Flush, in contrast, removes all resident blocks and their links at once when full. It counts the discarded links for visibility but charges no individual unchaining cost. Links that survive an unrelated FIFO eviction retain both generations; if an address is reused for a newly installed block, a different generation prevents a stale link from becoming valid. Runtime assertions check both generations before any link can be followed. This metadata scheme mimics the manager-level effect of chaining, not the exact space usage of a back-patched MIPS instruction or the paper's bounded one-slot bookkeeping.
@@ -95,12 +101,6 @@ The small two-block store exposes a negative case for chaining. In FIFO mode, ma
 
 Full flush changes that trade-off. At two blocks, matmul's chained total is 5396 and quicksort's 25802, lower than their respective unchained flush totals 5684 and 27336. Fibonacci decreases from 597934 to 567492, while the FSM slightly increases from 44998 to 45106. Flush avoids individual unchaining charges but may increase misses: for quicksort at two blocks, FIFO has 328 misses versus 342 with flush in both chain settings. The model therefore demonstrates why lookup savings should be reported alongside miss and invalidation components rather than as a single speedup figure. Figure~\ref{fig:misses} shows the modeled miss comparison.
 
-\begin{figure*}[t]
-\centering\includegraphics[width=.87\textwidth]{../results/figures/misses.pdf}
-\caption{Modeled block misses by workload, capacity and policy at $D=20$. Chaining changes lookup overhead but not the residency trace in this model, so paired miss counts coincide.}
-\label{fig:misses}
-\end{figure*}
-
 At 32 blocks, all four kernels fit their observed code working sets: FIFO and flush agree, no link invalidation occurs, and the modeled savings depend on repeated direct exits. Their no-chain/chain totals are 4484/3456 (matmul), 20776/14482 (quicksort), 485874/318524 (Fibonacci), and 31658/22184 (FSM). These numbers should not be extrapolated to larger real applications. The four small kernels are intended to isolate execution patterns, not represent an embedded application suite.
 
 \subsection{Cost sensitivity and limits of inference}
@@ -109,20 +109,21 @@ The complete 96-case grid repeats each configuration with $D=15$ and $D=20$. Sin
 The existing simulator is an instruction-set simulation environment, not a cycle-accurate model of a particular SRAM, DRAM controller, branch predictor, or processor pipeline \cite{mpactsim}. Even its exported baseline cycle count is not a measured wall-clock or embedded-hardware cycle count. The source paper's energy and hardware-cache comparisons cannot be derived from our results. We did not implement binary rewriting, instruction coherency on self-modification, indirect return pre-screening, autoloading, padded basic-block splitting, function pinning, or worst-case execution-time analysis. We also do not estimate static energy or cache-manager SRAM metadata. These are candidates for further work, not features silently credited to this prototype.
 
 \section{Reproducibility and Project Record}
-The public repository is \url{https://github.com/JaredLai/elec554-software-icache}. The root \texttt{README.md} provides Linux/WSL setup; \texttt{simulator/README.md} pins upstream and applies tracked patches; \texttt{benchmarks/build.sh} regenerates ELFs; \texttt{preprocessing/run\_sweep.py} runs the 96-case grid without overwriting a prior raw directory; and \texttt{preprocessing/plot\_results.py} regenerates PDF/PNG plots. Original simulator text-protobuf counters, per-run flags and exit status, software-model JSON, hashes and the CSV live in \texttt{results/raw/}. The append-only \texttt{docs/project-log.md} records build failures, workarounds, decisions, tests and AI contributions; \texttt{docs/methodology.md} maps each figure to source data and commands. Bazel and GCC version requirements, including the local compatibility patches, are recorded rather than being left as undocumented host assumptions. Anyone repeating a sweep should select a new raw output directory and compare the new summary with the committed one rather than edit committed observations.
+The public repository is \url{https://github.com/JaredLai/elec554-software-icache}. The root \texttt{README.md} provides Linux/WSL setup; \texttt{simulator/README.md} pins upstream and applies tracked patches; \texttt{benchmarks/build.sh} regenerates ELFs; \texttt{preprocessing/run\_sweep.py} runs the 96-case grid without overwriting a prior raw directory; and \texttt{preprocessing/plot\_results.py} regenerates PDF/PNG plots. Original simulator text-protobuf counters, per-run flags and exit status, software-model JSON, whole-file and load-image hashes, and the CSV live in \texttt{results/raw/}. The append-only \texttt{docs/project-log.md} records build failures, workarounds, decisions, tests and AI contributions; \texttt{docs/methodology.md} maps each figure to source data and commands. Bazel and GCC version requirements, including the local compatibility patches, are recorded rather than being left as undocumented host assumptions. Anyone repeating a sweep should select a new raw output directory and compare the new summary with the committed one rather than edit committed observations. A fresh public clone exposed a random temporary-object name in a non-loadable ELF symbol table: its whole-file SHA256 changed without any change to loaded code. We therefore pin and compare a fingerprint of the ELF entry point and loadable segments while still recording each complete-file hash. A fresh-clone run reproduced all 96 comparable counter and model-result fields, generated plots, and built a five-page PDF.
 
 \section{Agents and Language Models}
-An AI coding assistant helped turn the preliminary proposal and rubric into a stepwise plan, inspect MPACT-RiscV integration points, draft the simulator model and unit tests, assemble benchmark and sweep scripts, generate figures, and draft this report. The human project operator selected the RV32 model scope, Linux/WSL portability, authorship, repository destination and publication permission. In this session, AI assistance made setup and experiment bookkeeping faster but did not obviate debugging: the initial Bazel run failed toolchain discovery, an upstream compiler flag and x86 inline assembly needed compatibility patches, the first upstream test label contained no tests, and an early ad-hoc CSV check required case-normalizing Python boolean strings. We resolved those issues using actual build/test output, preserved them in the log, and checked program outputs, counter invariants and unchanged baseline instructions independently of performance claims. The assistant's cost choices are assumptions, not empirical calibrations. Report authors remain responsible for reviewing source, citations and interpretation before submission; no unperformed human validation is claimed.
+An AI coding assistant helped turn the preliminary proposal and rubric into a stepwise plan, inspect MPACT-RiscV integration points, draft the simulator model and unit tests, assemble benchmark and sweep scripts, generate figures, and draft this report. The human project operator selected the RV32 model scope, Linux/WSL portability, authorship, repository destination and publication permission. In this session, AI assistance made setup and experiment bookkeeping faster but did not obviate debugging: the initial Bazel run failed toolchain discovery, an upstream compiler flag and x86 inline assembly needed compatibility patches, the first upstream test label contained no tests, and a separate Pi agent used through Herdr diagnosed a fresh-clone ELF checksum mismatch caused by non-loadable metadata; an early ad-hoc CSV check also required case-normalizing Python boolean strings. We resolved those issues using actual build/test output, preserved them in the log, and checked program outputs, counter invariants and unchanged baseline instructions independently of performance claims. The assistant's cost choices are assumptions, not empirical calibrations. Report authors remain responsible for reviewing source, citations and interpretation before submission; no unperformed human validation is claimed.
 
 \section{Conclusion}
 A compact, reproducible RV32 simulator model can isolate the central benefit of direct branch chaining: repeated target transfers may avoid manager lookup when source and destination remain resident. For our four small deterministic programs, modeled improvements at eight blocks range from 12.5 to 34.4\% under FIFO with the stated costs. At two blocks, FIFO's invalidations can instead outweigh saved lookups; full flush trades that tracking expense for more frequent complete replacement. The result supports studying capacity and replacement jointly, while remaining a deliberately limited software-cache \emph{model}, not an implementation of executable SRAM back-patching or a measured hardware cache.
 
+\balance
 \begin{thebibliography}{00}
 \bibitem{miller2006} J. E. Miller and A. Agarwal, ``Software-based instruction caching for embedded processors,'' in \emph{Proc. 12th Int. Conf. Architectural Support for Programming Languages and Operating Systems (ASPLOS)}, 2006, pp. 293--302, doi: 10.1145/1168857.1168894.
 \bibitem{mpactriscv} Google, ``MPACT-RiscV,'' source repository, pinned revision f221ddf1b7b7c9b12cf01a46c47e309efd871ac3. [Online]. Available: \url{https://github.com/google/mpact-riscv}.
 \bibitem{mpactsim} Google, ``Introduction to MPACT-Sim,'' developer documentation. [Online]. Available: \url{https://developers.google.com/mpact-sim/guides/intro}.
 \bibitem{bala2000} V. Bala, E. Duesterwald, and S. Banerjia, ``Dynamo: A transparent dynamic optimization system,'' in \emph{Proc. ACM SIGPLAN Conf. Programming Language Design and Implementation (PLDI)}, 2000, pp. 1--12, doi: 10.1145/349299.349303.
-\bibitem{verma2004} M. Verma, L. Wehmeyer, and P. Marwedel, ``Dynamic overlay of scratchpad memory for energy minimization,'' in \emph{Proc. 2nd IEEE/ACM/IFIP Int. Conf. Hardware/Software Codesign and System Synthesis}, 2004, pp. 104--109.
+\bibitem{verma2004} M. Verma, L. Wehmeyer, and P. Marwedel, ``Dynamic overlay of scratchpad memory for energy minimization,'' in \emph{Proc. 2nd IEEE/ACM/IFIP Int. Conf. Hardware/Software Codesign and System Synthesis}, 2004, pp. 104--109, doi: 10.1145/1016720.1016748.
 \bibitem{prelim} A. Riaz, Y. Lai, and J. Lai, ``Benchmarking the Apple Neural Engine and evaluating software-managed instruction caching,'' ELEC 554 preliminary report, Rice University, 2026, project II.
 \end{thebibliography}
 \end{document}
