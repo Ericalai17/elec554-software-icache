@@ -43,7 +43,7 @@ def original_layout(path):
     return bss, tohost
 
 
-def build(elf, out, capacity, cc):
+def build(elf, out, capacity, cc, chain=False):
     manifest, image, data_image = rewrite(elf)
     bss, tohost = original_layout(elf)
     # Keep the manager/cache outside application data, virtual text and stack.
@@ -105,7 +105,7 @@ SECTIONS {
  /DISCARD/ : {{ *(.comment) *(.eh_frame*) }}
 }}
 ''')
-    command = [str(cc), '-march=rv32im_zicsr_zifencei', '-mabi=ilp32', '-O2',
+    command = [str(cc), f'-DCHAIN_ENABLED={int(chain)}', '-march=rv32im_zicsr_zifencei', '-mabi=ilp32', '-O2',
                '-msmall-data-limit=0', '-mno-relax', '-ffreestanding', '-fno-builtin',
                '-Wall', '-Wextra', '-Werror',
                '-nostdlib', '-I', str(out), f'-Wl,-T,{out / "link.ld"}',
@@ -115,6 +115,7 @@ SECTIONS {
     subprocess.run(command, check=True)
     (out / 'build.json').write_text(json.dumps({
         'schema': 'rv32-runtime-build-v1', 'capacity_blocks': capacity,
+        'chain': bool(chain),
         'input_sha256': manifest['input_sha256'], 'command': command,
         'runtime_elf_sha256': hashlib.sha256((out / 'runtime.elf').read_bytes()).hexdigest(),
         'compiler': subprocess.check_output([str(cc), '--version'], text=True).splitlines()[0],
@@ -129,6 +130,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('elf', type=Path)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--chain', choices=('off', 'on'), default='off')
     parser.add_argument('--capacity', type=int, default=8)
     parser.add_argument('--cc', default=os.environ.get('RISCV_GCC') or shutil.which('riscv64-unknown-elf-gcc')
                         or str(ROOT / '.tools/usr/bin/riscv64-unknown-elf-gcc'))
@@ -136,7 +138,7 @@ def main():
     if not 1 <= args.capacity <= 1024:
         parser.error('capacity must be 1..1024')
     try:
-        print(build(args.elf.resolve(), args.out.resolve(), args.capacity, args.cc))
+        print(build(args.elf.resolve(), args.out.resolve(), args.capacity, args.cc, chain=args.chain == 'on'))
     except (Unsupported, OSError, subprocess.CalledProcessError) as exc:
         parser.exit(2, f'runtime build failed: {exc}\n')
 
