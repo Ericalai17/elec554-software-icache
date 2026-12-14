@@ -19,27 +19,25 @@ volatile uint32_t runtime_failure;
 #if CHAIN_ENABLED
 /* Indexed by resident source slot and exit word; EMPTY means unpatched.
  * This simple prototype tracks all links, not the paper's one-backpointer FIFO. */
+extern void runtime_chain_write(volatile uint32_t *address, uint32_t word);
 static uint32_t link_target[CACHE_CAPACITY][8];
 volatile uint32_t runtime_links_installed, runtime_links_removed;
 
 /* Before overwriting a slot, restore every surviving incoming exit to EBREAK.
  * Outgoing metadata dies with its source; its bytes are overwritten below. */
 static void unlink_slot(uint32_t victim) {
-  uint32_t changed = 0;
   for (uint32_t s = 0; s < CACHE_CAPACITY; ++s) {
     for (uint32_t w = 0; w < 8; ++w) {
       if (link_target[s][w] == EMPTY) continue;
       if (s == victim || link_target[s][w] == victim) {
         if (s != victim) {
-          ((volatile uint32_t *)cache_slots)[8 * s + w] = 0x00100073u;
-          changed = 1;
+          runtime_chain_write(&cache_slots[8 * s + w], 0x00100073u);
         }
         link_target[s][w] = EMPTY;
         ++runtime_links_removed;
       }
     }
   }
-  if (changed) __asm__ volatile("fence.i" ::: "memory");
 }
 #endif
 
@@ -116,10 +114,9 @@ uint32_t runtime_dispatch(uint32_t *gpr, uint32_t pc, uint32_t cause) {
     uint32_t jal = 0x0000006fu | ((imm >> 20 & 1u) << 31)
         | ((imm >> 1 & 0x3ffu) << 21) | ((imm >> 11 & 1u) << 20)
         | ((imm >> 12 & 0xffu) << 12);
-    ((volatile uint32_t *)cache_slots)[8 * slot + word] = jal;
+    runtime_chain_write(&cache_slots[8 * slot + word], jal);
     link_target[slot][word] = (physical_target - base) / 32;
     ++runtime_links_installed;
-    __asm__ volatile("fence.i" ::: "memory");
   }
 #endif
   return physical_target;
