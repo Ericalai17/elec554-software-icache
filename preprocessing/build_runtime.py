@@ -19,6 +19,7 @@ from rewrite_rv32 import rewrite, Unsupported
 ROOT = Path(__file__).resolve().parents[1]
 MANAGER = 0x81000000
 CACHE = 0x82000000
+BACKING = 0x83000000
 
 
 def original_layout(path):
@@ -74,7 +75,8 @@ def build(elf, out, capacity, cc):
 #define BLOCK_COUNT {manifest['block_count']}
 #define ENTRY_BLOCK {manifest['entry_block_id']}
 struct Exit {{ uint32_t valid, indirect, rs1, imm, target; }};
-static const uint32_t block_images[BLOCK_COUNT][8] = {{
+static const volatile uint32_t block_images[BLOCK_COUNT][8]
+    __attribute__((section(".backing"), aligned(32))) = {{
 '''
     header += ',\n'.join('{' + ','.join(f'{w}u' for w in b['words']) + '}' for b in manifest['blocks'])
     header += '\n};\nstatic const struct Exit exits[BLOCK_COUNT][8] = {\n' + ',\n'.join(rows) + '\n};\n'
@@ -96,12 +98,14 @@ SECTIONS {
 ''' + '\n'.join(layout) + f'''
  tohost = 0x{tohost:x};
  . = 0x{MANAGER:x};
- .text : {{ *(.text.start) *(.text*) }}
+ .text : {{ __resident_text_begin = .; *(.text.start) *(.text*) __resident_text_end = .; }}
  .rodata : {{ *(.rodata*) *(.srodata*) }}
  .data : {{ *(.data*) *(.sdata*) }}
  .bss (NOLOAD) : {{ *(.bss*) *(.sbss*) *(COMMON) }}
+ __resident_end = .;
  ASSERT(. < 0x{CACHE:x}, "resident manager overlaps cache")
- .cache 0x{CACHE:x} (NOLOAD) : {{ cache_slots = .; . += {capacity * 32}; }}
+ .cache 0x{CACHE:x} (NOLOAD) : {{ cache_slots = .; . += {capacity * 32}; __cache_end = .; }}
+ .backing 0x{BACKING:x} : {{ __backing_begin = .; *(.backing) __backing_end = .; }}
  /DISCARD/ : {{ *(.comment) *(.eh_frame*) }}
 }}
 ''')
@@ -113,8 +117,19 @@ SECTIONS {
                str(ROOT / 'runtime/manager.c'), str(out / 'app_data.S'),
                '-o', str(out / 'runtime.elf')]
     subprocess.run(command, check=True)
+    # The symbol interval includes resident code, tables, state, alignment and
+    # both stacks, but excludes original application storage and backing images.
+    nm = subprocess.check_output([str(cc), '-print-prog-name=nm'], text=True).strip()
+    symbols = {line.split()[2]: int(line.split()[0], 16)
+               for line in subprocess.check_output([nm, str(out / 'runtime.elf')], text=True).splitlines()
+               if len(line.split()) == 3 and line.split()[1].upper() != 'U'}
     (out / 'build.json').write_text(json.dumps({
         'schema': 'rv32-runtime-build-v1', 'capacity_blocks': capacity,
+        'memory_bytes': {'resident': symbols['__resident_end'] - MANAGER,
+                         'slots': capacity * 32, 'backing_images': len(image)},
+        'memory_regions': {name: symbols[name] for name in
+                           ('__resident_text_begin', '__resident_text_end', '__resident_end',
+                            'cache_slots', '__cache_end', '__backing_begin', '__backing_end')},
         'input_sha256': manifest['input_sha256'], 'command': command,
         'runtime_elf_sha256': hashlib.sha256((out / 'runtime.elf').read_bytes()).hexdigest(),
         'compiler': subprocess.check_output([str(cc), '--version'], text=True).splitlines()[0],

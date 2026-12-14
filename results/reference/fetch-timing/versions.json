@@ -1,0 +1,37 @@
+{
+  "schema": "rv32-fetch-study-v1",
+  "captured_utc": "2026-12-14T20:43:56.711813+00:00",
+  "git_head": "09b17b747b6549cb653852b48a0645e3f86bb654",
+  "simulator_sha256": "710f97f852746ee90d88ddf27971e0fcdea60da9159954cdea8b9782d42fd89e",
+  "compiler": "riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0",
+  "source_sha256": {
+    "preprocessing/run_fetch_study.py": "30ec1bc9fd0fd00ebdf34542734ff1a1c8043ee7511f26106a9a55915ee5bb04",
+    "preprocessing/build_runtime.py": "5b48deb71766a2f366c9bb34c28834c149e3f97a97146bc33dcd3c09e2f41592",
+    "preprocessing/rewrite_rv32.py": "69b543cef3c574c119527c8dfdc20b6fa6c082c46a5564a6de420b32b6897b2a",
+    "runtime/entry.S": "cde8abe853cdfe5b99a3f937ebd777340a8f3735b77bb760d60f97380aafca90",
+    "runtime/manager.c": "503a922ecba58edaedd90e3037aa595fc6545d1232e4af087584d5bed3b3eca2",
+    "simulator/patches/0005-fetch-timing.patch": "0d4823bbcb44ad7336ea1e5da760e9c48347d3b7831db596e778769616b538bf"
+  },
+  "capture_assumptions": {
+    "first": 20,
+    "beat": 1,
+    "sram": 1
+  },
+  "sweep_kind": "analytic_reprice_of_fixed_executed_access_counts",
+  "sweep": {
+    "first": [
+      1,
+      20,
+      100,
+      300
+    ],
+    "beat": [
+      1,
+      4
+    ],
+    "sram": [
+      1,
+      2
+    ]
+  }
+}

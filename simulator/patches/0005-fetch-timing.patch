@@ -1,0 +1,344 @@
+diff --git a/riscv/BUILD b/riscv/BUILD
+--- a/riscv/BUILD
++++ b/riscv/BUILD
+@@ -1329,6 +1329,7 @@
+ cc_binary(
+     name = "rv32g_sim",
+     srcs = [
++        "fetch_timing.h",
+         "rv32g_sim.cc",
+     ],
+     copts = ["-O3"],
+diff --git a/riscv/riscv_state.h b/riscv/riscv_state.h
+--- a/riscv/riscv_state.h
++++ b/riscv/riscv_state.h
+@@ -291,6 +291,13 @@
+   void LoadMemory(const Instruction* inst, DataBuffer* address_db,
+                   DataBuffer* mask_db, int el_size, DataBuffer* db,
+                   Instruction* child_inst, ReferenceCount* context);
++  // Report scalar semantic accesses only; ELF loading/debugger reads bypass it.
++  void set_memory_callback(absl::AnyInvocable<void(uint64_t, uint64_t, bool)> cb) {
++    memory_callback_ = std::move(cb);
++  }
++  void set_vector_memory_callback(absl::AnyInvocable<void()> cb) {
++    vector_memory_callback_ = std::move(cb);
++  }
+   // Methods called by instruction semantic functions to store to memory.
+   void StoreMemory(const Instruction* inst, uint64_t address, DataBuffer* db);
+   void StoreMemory(const Instruction* inst, DataBuffer* address_db,
+@@ -461,6 +468,8 @@
+   int flen_ = 0;
+   util::MemoryInterface* memory_ = nullptr;
+   util::AtomicMemoryOpInterface* atomic_memory_ = nullptr;
++  absl::AnyInvocable<void(uint64_t, uint64_t, bool)> memory_callback_;
++  absl::AnyInvocable<void()> vector_memory_callback_;
+   RiscVCsrSet* csr_set_ = nullptr;
+   std::vector<absl::AnyInvocable<bool(const Instruction*)>> on_ebreak_;
+   absl::AnyInvocable<bool(const Instruction*)> on_ecall_;
+diff --git a/riscv/riscv_state.cc b/riscv/riscv_state.cc
+--- a/riscv/riscv_state.cc
++++ b/riscv/riscv_state.cc
+@@ -545,6 +545,7 @@
+          inst->address(), inst);
+     return;
+   }
++  if (memory_callback_) memory_callback_(address, db->size<uint8_t>(), false);
+   memory_->Load(address, db, child_inst, context);
+ }
+ 
+@@ -558,6 +559,7 @@
+       return;
+     }
+   }
++  if (vector_memory_callback_) vector_memory_callback_();
+   memory_->Load(address_db, mask_db, el_size, db, child_inst, context);
+ }
+ 
+@@ -568,6 +570,7 @@
+          inst->address(), inst);
+     return;
+   }
++  if (memory_callback_) memory_callback_(address, db->size<uint8_t>(), true);
+   memory_->Store(address, db);
+ }
+ 
+@@ -580,6 +583,7 @@
+       return;
+     }
+   }
++  if (vector_memory_callback_) vector_memory_callback_();
+   memory_->Store(address_db, mask_db, el_size, db);
+ }
+ 
+diff --git a/riscv/riscv_top.h b/riscv/riscv_top.h
+--- a/riscv/riscv_top.h
++++ b/riscv/riscv_top.h
+@@ -112,6 +112,10 @@
+   // Invalidates all entries in the instruction decode cache. Returns
+   // FailedPreconditionError if the core is not halted.
+   absl::Status InvalidateDecodeCache();
++  // Called once per dynamic fetch, independently of decoded-cache hits.
++  void set_fetch_callback(absl::AnyInvocable<void(uint64_t)> callback) {
++    fetch_callback_ = std::move(callback);
++  }
+   // Breakpoints.
+   bool HasBreakpoint(uint64_t address) override;
+   absl::Status SetSwBreakpoint(uint64_t address) override;
+@@ -176,6 +180,7 @@
+   Cache* dcache() const { return dcache_; }
+ 
+  private:
++  absl::AnyInvocable<void(uint64_t)> fetch_callback_;
+   // Initialize the top.
+   void Initialize();
+   // Configure cache helper method.
+diff --git a/riscv/riscv_top.cc b/riscv/riscv_top.cc
+--- a/riscv/riscv_top.cc
++++ b/riscv/riscv_top.cc
+@@ -285,6 +285,7 @@
+   real_inst->IncRef();
+   uint64_t next_pc = pc + real_inst->size();
+   bool executed = false;
++  if (fetch_callback_) fetch_callback_(pc);
+   if (icache_) ICacheFetch(pc);
+   do {
+     executed = ExecuteInstruction(real_inst);
+@@ -361,6 +362,7 @@
+     // Set the next_pc to the next sequential instruction.
+     next_pc = pc + inst->size();
+     bool executed = false;
++    if (fetch_callback_) fetch_callback_(pc);
+     if (icache_) ICacheFetch(pc);
+     do {
+       executed = ExecuteInstruction(inst);
+@@ -465,6 +467,7 @@
+       SetPc(pc);
+       next_pc = pc + inst->size();
+       bool executed = false;
++      if (fetch_callback_) fetch_callback_(pc);
+       if (icache_) ICacheFetch(pc);
+       do {
+         // Try executing the instruction. If it fails, advance a cycle
+diff --git a/riscv/rv32g_sim.cc b/riscv/rv32g_sim.cc
+--- a/riscv/rv32g_sim.cc
++++ b/riscv/rv32g_sim.cc
+@@ -52,6 +52,7 @@
+ #include "mpact/sim/util/program_loader/elf_program_loader.h"
+ #include "re2/re2.h"
+ #include "riscv/debug_command_shell.h"
++#include "riscv/fetch_timing.h"
+ #include "riscv/riscv32_decoder.h"
+ #include "riscv/riscv32_htif_semihost.h"
+ #include "riscv/riscv32g_bitmanip_decoder.h"
+@@ -88,6 +89,14 @@
+ ABSL_FLAG(bool, interactive, false, "Interactive mode");
+ // Flag for destination directory of proto file.
+ ABSL_FLAG(std::string, output_dir, "", "Output directory");
++ABSL_FLAG(std::string, fetch_timing, "", "Additive fetch model: uncached, software, hardware; empty disables");
++ABSL_FLAG(uint64_t, timing_first, 20, "External first-word latency in total cycles");
++ABSL_FLAG(uint64_t, timing_beat, 1, "Sequential buffered word latency in total cycles");
++ABSL_FLAG(uint64_t, timing_sram, 1, "SRAM access latency in total cycles");
++ABSL_FLAG(uint64_t, timing_capacity, 256, "Hardware cache capacity in bytes");
++ABSL_FLAG(uint64_t, timing_ways, 1, "Hardware cache associativity");
++ABSL_FLAG(uint64_t, timing_text_begin, 0x80000000, "Allowed original text start");
++ABSL_FLAG(uint64_t, timing_text_end, 0x81000000, "Allowed original text end (exclusive)");
+ ABSL_FLAG(bool, semihost_htif, false, "HTIF semihosting");
+ ABSL_FLAG(bool, semihost_arm, false, "ARM semihosting");
+ // The RiscV gcc compiler bare metal library does not initialize the stack
+@@ -321,6 +330,46 @@
+   }
+ 
+   RiscVTop riscv_top("RiscV32Sim", &rv_state, rv_decoder);
++  std::unique_ptr<mpact::sim::riscv::FetchTiming> timing;
++  if (!absl::GetFlag(FLAGS_fetch_timing).empty()) {
++    if (!absl::GetFlag(FLAGS_icache).empty() || !absl::GetFlag(FLAGS_dcache).empty() ||
++        absl::GetFlag(FLAGS_interactive) || absl::GetFlag(FLAGS_i) ||
++        absl::GetFlag(FLAGS_gdbserver) >= 0 || absl::GetFlag(FLAGS_semihost_htif) ||
++        absl::GetFlag(FLAGS_semihost_arm)) {
++      std::cerr << "Fetch timing requires batch execution without native caches/debugger/semihosting\n";
++      return 2;
++    }
++    mpact::sim::riscv::FetchTiming::Config cfg;
++    cfg.mode = absl::GetFlag(FLAGS_fetch_timing);
++    cfg.first = absl::GetFlag(FLAGS_timing_first);
++    cfg.beat = absl::GetFlag(FLAGS_timing_beat);
++    cfg.sram = absl::GetFlag(FLAGS_timing_sram);
++    cfg.capacity = absl::GetFlag(FLAGS_timing_capacity);
++    cfg.ways = absl::GetFlag(FLAGS_timing_ways);
++    cfg.text_begin = absl::GetFlag(FLAGS_timing_text_begin);
++    cfg.text_end = absl::GetFlag(FLAGS_timing_text_end);
++    auto symbol = [&](const char* name) -> uint64_t {
++      auto result = elf_loader.GetSymbol(name);
++      return result.ok() ? result.value().first : 0;
++    };
++    cfg.manager_begin = symbol("__resident_text_begin");
++    cfg.manager_end = symbol("__resident_text_end");
++    cfg.slots_begin = symbol("cache_slots");
++    cfg.slots_end = symbol("__cache_end");
++    cfg.backing_begin = symbol("__backing_begin");
++    cfg.backing_end = symbol("__backing_end");
++    if (cfg.mode == "software") {
++      cfg.capacity = cfg.slots_end - cfg.slots_begin;
++      cfg.ways = 1;
++    }
++    try { timing = std::make_unique<mpact::sim::riscv::FetchTiming>(cfg); }
++    catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 2; }
++    riscv_top.set_fetch_callback([&](uint64_t pc) { timing->Fetch(pc); });
++    rv_state.set_memory_callback([&](uint64_t address, uint64_t bytes, bool store) {
++      timing->Memory(address, bytes, store);
++    });
++    rv_state.set_vector_memory_callback([&]() { timing->UnsupportedMemory(); });
++  }
+ 
+   if (!absl::GetFlag(FLAGS_icache).empty()) {
+     ComponentValueEntry icache_value;
+@@ -562,6 +611,20 @@
+     proto_file.close();
+   }
+ 
++  if (timing) {
++    timing->ValidateRetirement(riscv_top.counter_num_instructions()->GetValue());
++    std::string path = (FLAGS_output_dir.CurrentValue().empty() ? "./" :
++        FLAGS_output_dir.CurrentValue() + "/") + file_basename + ".timing.json";
++    std::ofstream output(path);
++    timing->Write(output, riscv_top.counter_num_cycles()->GetValue(),
++                  riscv_top.counter_num_instructions()->GetValue());
++    output.flush();
++    if (!output.good() || !timing->valid()) {
++      std::cerr << "Invalid fetch timing or failed timing output\n";
++      return_code = 2;
++    }
++  }
++
+   // Cleanup.
+   auto status = riscv_top.ClearAllSwBreakpoints();
+   if (!status.ok()) {
+diff --git a/riscv/fetch_timing.h b/riscv/fetch_timing.h
+new file mode 100644
+--- /dev/null
++++ b/riscv/fetch_timing.h
+@@ -0,0 +1,124 @@
++#ifndef MPACT_RISCV_FETCH_TIMING_H_
++#define MPACT_RISCV_FETCH_TIMING_H_
++
++#include <algorithm>
++#include <cstdint>
++#include <ostream>
++#include <stdexcept>
++#include <string>
++#include <vector>
++
++namespace mpact::sim::riscv {
++// Blocking, serialized accounting over actual fetches and scalar memory events.
++// Native execution is unchanged; these estimates do not model pipeline overlap.
++class FetchTiming {
++ public:
++  struct Config {
++    std::string mode;
++    uint64_t first = 20, beat = 1, sram = 1;
++    uint64_t capacity = 256, line = 32, ways = 1;
++    uint64_t text_begin = 0x80000000, text_end = 0x81000000;
++    uint64_t manager_begin = 0, manager_end = 0;
++    uint64_t slots_begin = 0, slots_end = 0;
++    uint64_t backing_begin = 0, backing_end = 0;
++  };
++  explicit FetchTiming(Config config) : cfg_(config) {
++    if (cfg_.mode != "uncached" && cfg_.mode != "software" && cfg_.mode != "hardware")
++      throw std::invalid_argument("timing mode must be uncached, software or hardware");
++    if (!cfg_.first || !cfg_.beat || !cfg_.sram || cfg_.text_begin >= cfg_.text_end)
++      throw std::invalid_argument("latencies must be positive and text range valid");
++    if (cfg_.line != 32 || !cfg_.ways || !cfg_.capacity ||
++        cfg_.capacity > 64 * 1024 * 1024 || cfg_.ways > cfg_.capacity / 32 ||
++        cfg_.capacity % (cfg_.line * cfg_.ways))
++      throw std::invalid_argument("cache requires 32-byte lines and integral sets/ways");
++    if (cfg_.mode == "software" &&
++        (cfg_.manager_begin >= cfg_.manager_end || cfg_.slots_begin >= cfg_.slots_end ||
++         cfg_.backing_begin >= cfg_.backing_end))
++      throw std::invalid_argument("software mode requires ELF region symbols");
++    sets_ = cfg_.capacity / (cfg_.line * cfg_.ways);
++    tags_.assign(sets_ * cfg_.ways, 0);
++    ages_.assign(tags_.size(), 0);  // Age zero denotes a cold/invalid line.
++  }
++  void Fetch(uint64_t pc) {
++    ++fetches_;
++    if (pc & 3) { ++violations_; return; }
++    if (cfg_.mode == "software") {
++      if (Within(pc, 4, cfg_.manager_begin, cfg_.manager_end)) ++manager_fetches_;
++      else if (Within(pc, 4, cfg_.slots_begin, cfg_.slots_end)) ++slot_fetches_;
++      else { ++violations_; return; }
++      fetch_extra_ += cfg_.sram - 1;
++      return;
++    }
++    if (!Within(pc, 4, cfg_.text_begin, cfg_.text_end)) { ++violations_; return; }
++    ++external_fetches_;
++    if (cfg_.mode == "uncached") { fetch_extra_ += cfg_.first - 1; return; }
++    // A cold set-associative LRU cache charges SRAM tag/hit time on every fetch,
++    // then an entire external line fill on a miss. It has no prefetch/overlap.
++    fetch_extra_ += cfg_.sram - 1;
++    uint64_t block = pc / cfg_.line, set = block % sets_, victim = set * cfg_.ways;
++    ++clock_;
++    for (uint64_t i = set * cfg_.ways; i < (set + 1) * cfg_.ways; ++i) {
++      if (ages_[i] && tags_[i] == block) { ages_[i] = clock_; ++hits_; return; }
++      if (ages_[i] < ages_[victim]) victim = i;
++    }
++    tags_[victim] = block; ages_[victim] = clock_; ++misses_;
++    fetch_extra_ += cfg_.first + (cfg_.line / 4 - 1) * cfg_.beat;
++  }
++  void Memory(uint64_t address, uint64_t bytes, bool store) {
++    if (cfg_.mode != "software") return;
++    if (Within(address, bytes, cfg_.backing_begin, cfg_.backing_end)) {
++      if (store || bytes != 4 || (address & 3)) { ++violations_; return; }
++      ++backing_words_;
++      // Sequential words within the same line form one blocking burst. A new
++      // line, repeated word or nonsequential access starts a new transaction.
++      bool continuation = address == next_word_ && address / 32 == burst_line_;
++      if (!continuation) { ++bursts_; burst_line_ = address / 32; }
++      data_extra_ += (continuation ? cfg_.beat : cfg_.first) - 1;
++      next_word_ = address + 4;
++    } else if (Within(address, bytes, cfg_.slots_begin, cfg_.slots_end)) {
++      if (!store || bytes != 4 || (address & 3)) { ++violations_; return; }
++      ++slot_stores_; data_extra_ += cfg_.sram - 1;
++    }
++  }
++  void UnsupportedMemory() { ++violations_; }
++  void ValidateRetirement(uint64_t retired) {
++    if (retired != fetches_) ++violations_;
++    if (cfg_.mode == "software" &&
++        (backing_words_ != slot_stores_ || backing_words_ != bursts_ * 8))
++      ++violations_;
++  }
++  bool valid() const { return violations_ == 0; }
++  uint64_t estimated(uint64_t native) const { return native + fetch_extra_ + data_extra_; }
++  void Write(std::ostream& out, uint64_t native, uint64_t instructions) const {
++    out << "{\"schema\":\"rv32-fetch-timing-v1\",\"mode\":\"" << cfg_.mode
++        << "\",\"valid\":" << (valid() ? "true" : "false")
++        << ",\"first_word_cycles\":" << cfg_.first << ",\"burst_word_cycles\":" << cfg_.beat
++        << ",\"sram_cycles\":" << cfg_.sram << ",\"cache_bytes\":" << cfg_.capacity
++        << ",\"line_bytes\":" << cfg_.line << ",\"ways\":" << cfg_.ways
++        << ",\"native_cycles\":" << native << ",\"native_instructions\":" << instructions
++        << ",\"fetches\":" << fetches_ << ",\"manager_fetches\":" << manager_fetches_
++        << ",\"slot_fetches\":" << slot_fetches_ << ",\"external_fetches\":" << external_fetches_
++        << ",\"hardware_hits\":" << hits_ << ",\"hardware_misses\":" << misses_
++        << ",\"backing_words\":" << backing_words_ << ",\"backing_bursts\":" << bursts_
++        << ",\"slot_word_stores\":" << slot_stores_ << ",\"violations\":" << violations_
++        << ",\"fetch_stall_cycles\":" << fetch_extra_ << ",\"transfer_stall_cycles\":" << data_extra_
++        << ",\"estimated_cycles\":" << estimated(native)
++        << ",\"text_begin\":" << cfg_.text_begin << ",\"text_end\":" << cfg_.text_end
++        << ",\"manager_begin\":" << cfg_.manager_begin << ",\"manager_end\":" << cfg_.manager_end
++        << ",\"slots_begin\":" << cfg_.slots_begin << ",\"slots_end\":" << cfg_.slots_end
++        << ",\"backing_begin\":" << cfg_.backing_begin << ",\"backing_end\":" << cfg_.backing_end << "}\n";
++  }
++ private:
++  static bool Within(uint64_t address, uint64_t bytes, uint64_t begin, uint64_t end) {
++    return bytes && address >= begin && address < end && bytes <= end - address;
++  }
++  Config cfg_;
++  uint64_t sets_, clock_ = 0;
++  std::vector<uint64_t> tags_, ages_;
++  uint64_t fetches_ = 0, manager_fetches_ = 0, slot_fetches_ = 0, external_fetches_ = 0;
++  uint64_t hits_ = 0, misses_ = 0, backing_words_ = 0, bursts_ = 0, slot_stores_ = 0;
++  uint64_t violations_ = 0, fetch_extra_ = 0, data_extra_ = 0;
++  uint64_t next_word_ = UINT64_MAX, burst_line_ = UINT64_MAX;
++};
++}  // namespace mpact::sim::riscv
++#endif
