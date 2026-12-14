@@ -5,6 +5,8 @@
 \usepackage{graphicx}
 \usepackage{url}
 \usepackage{balance}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric}
 \urlstyle{same}
 \begin{document}
 
@@ -77,18 +79,46 @@ AUIPC requires special treatment because its result depends on the current PC. T
 \subsection{Memory layout and lookup}
 Figure~\ref{fig:flow} summarizes the executable path. The resident manager, descriptors, and two stacks begin at \texttt{0x81000000}. Evictable slots begin at \texttt{0x82000000} and are 32-byte aligned. Source images occupy a separate backing section at \texttt{0x83000000}; volatile word loads ensure that copying generates actual external-region reads. The supported application map lies below the resident region, with explicit layout checks and separately audited original stack placement. Original executable text bytes are not installed at their original virtual addresses by the packager.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
-\fbox{\parbox{0.91\columnwidth}{\centering
-Linked RV32IM ELF\\$\downarrow$ offline decoding and rewriting\\
-Eight-word images + virtual destinations + original data\\$\downarrow$ packaging with resident code\\
-Runtime ELF: manager and tables $\mid$ evictable slots\\$\downarrow$ copy eight words, \texttt{fence.i}\\
-Execute installed slot $\rightarrow$ \texttt{ebreak}\\$\downarrow$ save GPRs and resolve physical \texttt{mepc}\\
-Lookup virtual target $\rightarrow$ hit or FIFO replacement\\$\downarrow$ restore GPRs, set \texttt{mepc}, \texttt{mret}\\
-Execute target slot entry}}
-\caption{Actual instruction movement and dispatch. Every exit returns to the resident manager; there are no direct inter-slot chains.}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  block/.style={draw, rounded corners=2pt, align=center, text width=3.8cm,
+                minimum height=0.85cm, inner sep=5pt},
+  flow/.style={-{Latex[length=2mm]}, semithick},
+  decision/.style={draw, diamond, aspect=2.7, align=center, inner sep=3pt,
+                   text width=2.3cm}]
+\node[font=\small\bfseries] at (0,0.85) {(a) Offline build};
+\node[block] (input) at (0,0) {Linked RV32IM ELF};
+\node[block] (rewrite) at (0,-1.5) {Rewrite instructions\\Emit blocks, exits and data};
+\node[block] (link) at (0,-3.0) {Link images and tables\\with resident manager};
+\node[block] (elf) at (0,-4.6) {Runtime ELF\\Input to runtime startup in (b)};
+\draw[flow] (input) -- (rewrite);
+\draw[flow] (rewrite) -- (link);
+\draw[flow] (link) -- (elf);
+\draw[dashed,gray] (2.8,0.5) -- (2.8,-7.1);
+
+\node[font=\small\bfseries] at (8.0,0.85) {(b) Runtime control flow};
+\node[block] (startup) at (7,0) {Startup\\Install entry block; \texttt{fence.i}};
+\node[block] (execute) at (7,-1.5) {Execute installed SRAM block};
+\node[block] (trap) at (7,-3.0) {Save GPRs; identify exit from \texttt{mepc}\\Resolve next virtual target};
+\node[decision] (resident) at (7,-4.7) {Target resident?};
+\node[block,text width=2.6cm] (copy) at (11.3,-4.7)
+  {Choose FIFO slot\\Copy eight backing words\\Update map; \texttt{fence.i}};
+\node[block] (resume) at (7,-6.5)
+  {Restore GPRs\\Set \texttt{mepc} to target slot; \texttt{mret}};
+\draw[flow] (startup) -- (execute);
+\draw[flow] (execute) -- node[right,fill=white,inner sep=2pt] {\texttt{ebreak}} (trap);
+\draw[flow] (trap) -- (resident);
+\draw[flow] (resident) -- node[right,fill=white,inner sep=2pt] {Hit: no copy} (resume);
+\draw[flow] (resident.east) -- node[above] {Miss} (copy.west);
+\draw[flow] (copy.south) |- (resume.east);
+\draw[flow] (resume.west) -- (4.1,-6.5) --
+  node[left,rotate=90,anchor=south] {Next block} (4.1,-1.5) -- (execute.west);
+\end{tikzpicture}
+\caption{The offline build produces the ELF loaded before runtime startup. Runtime arrows show control flow: every block exit traps to the manager, only a miss copies backing code, and both paths resume execution at the target slot. Startup installs the first block without restoring a nonexistent trap frame. There are no direct inter-slot chains.}
 \label{fig:flow}
-\end{figure}
+\end{figure*}
 
 On a request, a linear scan checks whether the target block is resident. A miss chooses the next FIFO slot and copies all eight words into it. The residency map is updated, the instruction stream is synchronized, and the manager returns that physical slot entry. The FIFO pointer advances only on installation. Increasing the slot count can reduce replacements, but it can also increase the executed scan work; capacity therefore does not guarantee monotonically lower total instruction count.
 

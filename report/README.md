@@ -16,7 +16,9 @@ pdflatex -interaction=nonstopmode -halt-on-error main.tex
 
 Tables are directly in LaTeX. No Python, generated table files, shell-escape or
 experiment rerun is required to compile. Standard TeX packages include `balance`
-for final-page columns; auxiliary outputs are ignored.
+for final-page columns and TikZ (`arrows.meta`, `shapes.geometric`) for the build/
+runtime flowchart. On Ubuntu these are available through the usual TeX Live
+LaTeX-extra/pictures packages. Auxiliary outputs are ignored.
 
 ## Evidence and interpretation
 
