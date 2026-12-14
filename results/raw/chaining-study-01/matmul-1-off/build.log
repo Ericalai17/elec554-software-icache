@@ -1,2 +1,0 @@
-/usr/lib/gcc/riscv64-unknown-elf/14.2.0/../../../riscv64-unknown-elf/bin/ld: warning: /home/erica/projects/554project/elec554-software-icache/results/raw/chaining-study-01/matmul-1-off/build/runtime.elf has a LOAD segment with RWX permissions
-/home/erica/projects/554project/elec554-software-icache/results/raw/chaining-study-01/matmul-1-off/build/runtime.elf
