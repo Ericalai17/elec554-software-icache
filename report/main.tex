@@ -1,0 +1,128 @@
+\documentclass[conference]{IEEEtran}
+% Based on the supplied conference_101719.tex and IEEEtran.cls archive.
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{url}
+\begin{document}
+\title{When a Jump Can Skip a Lookup: A Reproducible Software Instruction Cache Model for RV32}
+\author{
+\IEEEauthorblockN{Ayaan Riaz}
+\IEEEauthorblockA{Department of Computer Science\\Rice University, Houston, TX\\akr6@rice.edu; Net ID: akr6}
+\and
+\IEEEauthorblockN{YinChuan Lai}
+\IEEEauthorblockA{Department of Electrical and Computer Engineering\\Rice University, Houston, TX\\yl505@rice.edu; Net ID: yl505}
+\and
+\IEEEauthorblockN{Jared Lai}
+\IEEEauthorblockA{Department of Electrical and Computer Engineering\\Rice University, Houston, TX\\jl668@rice.edu; Net ID: jl668}
+}
+\maketitle
+\begin{abstract}
+Small embedded processors can replace a hardware instruction cache with a software-managed on-chip instruction store, but repeated runtime lookups can make this approach expensive. We implement a trace-driven instruction-block residency and branch-chaining model within Google's MPACT-RiscV RV32 simulator, adapting the core question of Miller and Agarwal's MIPS-based software instruction cache rather than reproducing its binary rewriter or hardware results. Four deterministic integer benchmarks exercise loops, partitioning, recursion, and jump-table dispatch. We compare no chaining and direct-transfer chaining under first-in-first-out and full-flush replacement at three modeled capacities. At eight 32-byte blocks and an assumed 40-cycle lookup, chaining lowers estimated cycles by 12.5--34.4\% across the four workloads with FIFO; at two blocks, eviction and link-management costs can reverse the benefit. All workloads retain identical architectural results and native simulator instruction and cycle counts. Reported improvements are cost-model estimates, not hardware speedups or energy measurements; the public code and original counter exports enable repetition and alternative cost assumptions.
+\end{abstract}
+\begin{IEEEkeywords}
+software-managed instruction cache, branch chaining, scratchpad memory, RISC-V, simulation, replacement policy
+\end{IEEEkeywords}
+
+\section{Introduction}
+Instruction fetch is straightforward when the program resides in uniformly accessible memory, but embedded processors often place a limited amount of code in directly addressed on-chip static RAM (SRAM). A software-managed store avoids hardware tag arrays but must move code blocks and redirect control flow. Miller and Agarwal proposed a binary preprocessor and resident runtime that could make this trade-off practical on the MIT Raw processor \cite{miller2006}. A central idea is \emph{branch chaining}: once both a source and target are resident, a direct exit can avoid another manager lookup. Capacity pressure, however, can invalidate these links and make their bookkeeping expensive.
+
+Our preliminary project report described an experiment in a MIPS emulator \cite{prelim}. The final implementation instead uses Google's open-source MPACT-RiscV simulator \cite{mpactriscv,mpactsim}. This change is material: RV32 encodings, calling conventions, and instruction layout differ from MIPS. Rather than claiming a literal replication of the original binary transformation, we test whether the \emph{lookup-elision mechanism} remains attractive in a precisely specified RV32 execution model. No target instructions are rewritten. The simulator continues executing the same ELF instructions in every configuration, while a separate observer accounts for residency, control-flow links, and assumed costs.
+
+The research questions are: (1) how often can a direct transfer reuse a valid link; (2) when do FIFO's localized eviction and link invalidation beat or lose to clearing the store; and (3) how sensitive is the comparison to capacity and external-memory latency? This project supplies a portable Linux/Windows-WSL workflow, an append-only experiment log, a pinned simulator patch and raw counters. We deliberately do not infer hardware energy or worst-case execution time from an instruction-set simulator.
+
+\section{Background and Scope}
+A hardware cache automatically tags and replaces lines; a scratchpad is directly addressed, so code movement and dynamic dispatch must be implemented elsewhere. The original software-cache system preprocessed executable blocks, stored a destination mapping, fetched blocks to SRAM, and dynamically patched links into executable instructions \cite{miller2006}. Dynamic code linking is also a recurring technique in software execution systems such as Dynamo \cite{bala2000}; work on scratchpad overlays motivates explicit software placement as an energy-related design option \cite{verma2004}. These prior systems are motivation, not interchangeable baselines.
+
+In this study a model entry is any first instruction or transition between aligned 32-byte address blocks. A transfer inside one block does not need a lookup, although we still record the control-flow exit. Eight 32-bit instructions per block are ensured by compiling RV32IM \emph{without} the compressed extension. This is a fixed-address-line model rather than a padded, basic-block-splitting binary preprocessor; it therefore cannot estimate padding waste or inserted jumps. Chaining applies only to taken direct branch/jump/call exits that cross a block boundary. Returns and jump-table dispatch use \texttt{jalr}, so they always follow the normal lookup path. Branches that are not taken may cross a block boundary sequentially and are modeled as ordinary entries.
+
+A notable simulator detail is that MPACT-RiscV already has an instruction decode cache and an optional modeled instruction cache. These are not the proposed software-managed store. We leave the optional native \texttt{--icache} flag disabled and keep decoded-instruction behavior constant across cases. Its \texttt{num\_cycles} and \texttt{num\_instructions} counters reflect native simulated execution; our additional costs are separately recorded rather than modifying architectural execution.
+
+\section{Experimental Platform and Workloads}
+\subsection{Pinned toolchain and reproducibility}
+We pin MPACT-RiscV to commit \texttt{f221ddf1b7b7c9b12cf01a46c47e309efd871ac3}; its Bazel module requests MPACT-Sim 1.0.3 and its \texttt{.bazelversion} specifies Bazel 8.6.0. On the tested Ubuntu 25.04 x86-64 host we used GCC 14.2, an RV32-targeting \texttt{riscv64-unknown-elf-gcc} 14.2 cross-toolchain, Java 21, Python 3.13 and a local virtual environment. The same Linux commands are intended to run in WSL Ubuntu. Because upstream build flags and inline assembly assumed a different C++ toolchain, two tracked compatibility patches replace an unsupported strict floating-point flag with GCC options and remove redundant x86 inline-assembly output constraints. All evaluated workloads are integer-only. A third tracked patch adds the observer and cache model. A Bazel dependency lockfile accompanies the patches.
+
+A script builds four freestanding RV32IM/ILP32 ELF programs with a common startup and linker script. The \texttt{tohost} convention reports success only when each kernel's computed checksum equals a fixed, independently calculated expected value. Matrix multiplication uses a four-by-four product (expected sum 4200); quicksort partitions and recursively sorts a 24-element permutation (rolling hash 1352992780); Fibonacci executes six calls to \texttt{fib(12)} (sum 864); and a finite-state machine performs 120 state transitions (rolling hash 2682535683). Disassembly confirms the FSM dispatch contains an eight-entry word jump table ending in \texttt{jr a5}; linker relaxation yields direct \texttt{jal} calls elsewhere. The complete source, inputs, expected values, ELF hashes and exact command lines are preserved in the repository.
+
+\begin{table}[t]
+\caption{Native baseline and modeled example (capacity 8 blocks, FIFO, 20 cycles per DRAM miss). Estimated totals include native baseline cycles.}
+\label{tab:results}
+\centering\footnotesize
+\begin{tabular}{lrrrr}
+\hline
+Kernel & Native & No chain & Chain & Saving\\
+\hline
+Matmul & 744 & 4,504 & 3,524 & 21.8\%\\
+Quicksort & 2,016 & 21,976 & 19,222 & 12.5\%\\
+Fibonacci & 39,094 & 485,874 & 318,524 & 34.4\%\\
+FSM & 2,258 & 31,678 & 22,252 & 29.8\%\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Workload checks}
+For the four uncached runs, the simulator reported 744, 2016, 39094 and 2258 retired instructions respectively; its native cycle counter matched these numbers. The software-cache observer left these values unchanged for all 96 parameter combinations and every workload returned \texttt{PASS}. Matching instruction counts are an important control: any modeled cycle difference must arise from the observer's cost components rather than from an altered program path. We also compare ELF SHA256 hashes against a baseline manifest so an unrecorded compiler change cannot silently enter a matched sweep.
+
+\section{Simulator-Level Cache Model}
+\subsection{Block entry and costs}
+For each retired instruction, an optional observer receives the current program counter, next program counter, whether a branch was taken and whether the decoded opcode represents an eligible direct exit. It initially enters the first aligned block. At each cross-block transition it records an entry, distinguishing sequential boundaries from taken direct and indirect exits. A residency map maps block identity to a monotonically increasing generation number. Each lookup checks the map; a miss installs a block after any required eviction. An optional direct link is keyed by the exact source exit PC and destination PC and stores the generations of \emph{both} resident blocks. A valid link skips the modeled manager lookup but does not suppress execution of any RV32 instruction. No link may be installed if fetching the target just evicted its source.
+
+For a run with native cycles $C_{\mathrm{native}}$, lookup count $L$, miss count $M$, link installs $I$, and FIFO unchaining events $U$, we report
+\begin{equation}\label{eq:cost}
+C_{\mathrm{model}}=C_{\mathrm{native}}+40L+D M+2I+24U,
+\end{equation}
+where the DRAM-per-block parameter $D$ is 15 or 20 cycles. Values 40, 2, and 24 are illustrative policy inputs rather than calibrated measurements of this simulator or a physical processor. Full flush charges no per-link unchaining cost; its control overhead, memory bandwidth, metadata traversal and pipeline effects are omitted. These omissions bias any direct comparison with a real implementation and are made explicit in the result interpretation. Software-cache metadata itself is not subtracted from the nominal SRAM capacity; capacities below are usable code blocks, not an area accounting model.
+
+The configured code store contains 2, 8, or 32 blocks (64, 256, or 1024 bytes), all below a declared 32 KiB maximum. The full 32 KiB limit corresponds to 1024 32-byte code blocks, not a claim that the runtime manager fits in the remainder. The low-capacity cases deliberately create churn and are not intended as realistic deployed SRAM allocations. Lookup and miss costs are charged consistently in chained and unchained variants. The unchained variant does not incur link installation or invalidation costs. Figure~\ref{fig:cycles} illustrates the total model comparison.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.87\textwidth]{../results/figures/modeled_cycles.pdf}
+\caption{Total estimated cycles at $D=20$: native simulation plus separately counted policy costs. Each panel has FIFO/flush with direct chaining enabled/disabled. These are not measured hardware cycles.}
+\label{fig:cycles}
+\end{figure*}
+
+\subsection{Replacement and link safety}
+FIFO evicts the oldest resident block and removes every link whose source or target belongs to that block. We count each removed link as an invalidation and assign the configured unchaining penalty. Flush, in contrast, removes all resident blocks and their links at once when full. It counts the discarded links for visibility but charges no individual unchaining cost. Links that survive an unrelated FIFO eviction retain both generations; if an address is reused for a newly installed block, a different generation prevents a stale link from becoming valid. Runtime assertions check both generations before any link can be followed. This metadata scheme mimics the manager-level effect of chaining, not the exact space usage of a back-patched MIPS instruction or the paper's bounded one-slot bookkeeping.
+
+Native tests cover ordinary branch execution, while standalone unit tests cover hand-checkable block transitions, a one-block store whose source is evicted before link installation, zero capacity, repeated direct hits, an unrelated FIFO eviction, eviction of linked sources and targets, full flush, and an indirect return. For each case we verify $\mathrm{entries}=\mathrm{lookups}+\mathrm{link\ hits}$ and $\mathrm{lookups}=\mathrm{hits}+\mathrm{misses}$. The final instruction that halts the simulator is not used to speculate a successor block. The optional observer does not mutate the ELF, decoder state, program counter, registers, or program memory.
+
+\section{Results and Interpretation}
+\subsection{Chaining versus lookup}
+Table~\ref{tab:results} holds the capacity-eight, FIFO, $D=20$ comparison. Fibonacci has 4184 chained hits and only seven misses at this capacity, so bypassing repeated lookups produces the largest fractional modeled reduction, 34.4\%. The FSM has 237 direct chain hits and a 29.8\% reduction even though its computed jump-table targets and returns remain indirect; the repeated direct call and loop branches generate the reusable links. Matrix multiplication has 26 link hits and saves 21.8\%, while irregular quicksort has 108 at capacity eight but also 60 FIFO link invalidations, reducing its net saving to 12.5\%. All four native instruction and cycle counts remain unchanged. Thus the result concerns modeled dispatch overhead, not an instruction-count reduction.
+
+\subsection{Replacement interacts with capacity}
+The small two-block store exposes a negative case for chaining. In FIFO mode, matmul increases from 5604 to 5908 modeled cycles, quicksort from 27056 to 28678, and Fibonacci from 569854 to 585948. The added link-installation and unchaining costs exceed saved lookups. The FSM has no repeated valid direct links at two blocks (zero link hits), yet attempts to create links that are later invalidated, increasing its modeled total from 43678 to 46824. This is a capacity-pollution and policy interaction, not a simulator correctness failure. At this size FIFO quicksort incurs 127 invalidations and 3048 assumed invalidation cycles; Fibonacci incurs 1939 invalidations and 46536 such cycles.
+
+Full flush changes that trade-off. At two blocks, matmul's chained total is 5396 and quicksort's 25802, lower than their respective unchained flush totals 5684 and 27336. Fibonacci decreases from 597934 to 567492, while the FSM slightly increases from 44998 to 45106. Flush avoids individual unchaining charges but may increase misses: for quicksort at two blocks, FIFO has 328 misses versus 342 with flush in both chain settings. The model therefore demonstrates why lookup savings should be reported alongside miss and invalidation components rather than as a single speedup figure. Figure~\ref{fig:misses} shows the modeled miss comparison.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.87\textwidth]{../results/figures/misses.pdf}
+\caption{Modeled block misses by workload, capacity and policy at $D=20$. Chaining changes lookup overhead but not the residency trace in this model, so paired miss counts coincide.}
+\label{fig:misses}
+\end{figure*}
+
+At 32 blocks, all four kernels fit their observed code working sets: FIFO and flush agree, no link invalidation occurs, and the modeled savings depend on repeated direct exits. Their no-chain/chain totals are 4484/3456 (matmul), 20776/14482 (quicksort), 485874/318524 (Fibonacci), and 31658/22184 (FSM). These numbers should not be extrapolated to larger real applications. The four small kernels are intended to isolate execution patterns, not represent an embedded application suite.
+
+\subsection{Cost sensitivity and limits of inference}
+The complete 96-case grid repeats each configuration with $D=15$ and $D=20$. Since link creation does not change block residency in this model, both variants at fixed policy and capacity have identical miss counts; changing $D$ changes both totals by exactly five times the common miss count. For example, the matmul capacity-eight FIFO no-chain and chain totals are 4504/3524 at $D=20$ and 4454/3474 at $D=15$. Their absolute difference remains 980 modeled cycles, although a percentage speedup changes slightly with the baseline. The sensitivity test thus checks bookkeeping but cannot determine realistic physical DRAM timing.
+
+The existing simulator is an instruction-set simulation environment, not a cycle-accurate model of a particular SRAM, DRAM controller, branch predictor, or processor pipeline \cite{mpactsim}. Even its exported baseline cycle count is not a measured wall-clock or embedded-hardware cycle count. The source paper's energy and hardware-cache comparisons cannot be derived from our results. We did not implement binary rewriting, instruction coherency on self-modification, indirect return pre-screening, autoloading, padded basic-block splitting, function pinning, or worst-case execution-time analysis. We also do not estimate static energy or cache-manager SRAM metadata. These are candidates for further work, not features silently credited to this prototype.
+
+\section{Reproducibility and Project Record}
+The public repository is \url{https://github.com/JaredLai/elec554-software-icache}. The root \texttt{README.md} provides Linux/WSL setup; \texttt{simulator/README.md} pins upstream and applies tracked patches; \texttt{benchmarks/build.sh} regenerates ELFs; \texttt{preprocessing/run\_sweep.py} runs the 96-case grid without overwriting a prior raw directory; and \texttt{preprocessing/plot\_results.py} regenerates PDF/PNG plots. Original simulator text-protobuf counters, per-run flags and exit status, software-model JSON, hashes and the CSV live in \texttt{results/raw/}. The append-only \texttt{docs/project-log.md} records build failures, workarounds, decisions, tests and AI contributions; \texttt{docs/methodology.md} maps each figure to source data and commands. Bazel and GCC version requirements, including the local compatibility patches, are recorded rather than being left as undocumented host assumptions. Anyone repeating a sweep should select a new raw output directory and compare the new summary with the committed one rather than edit committed observations.
+
+\section{Agents and Language Models}
+An AI coding assistant helped turn the preliminary proposal and rubric into a stepwise plan, inspect MPACT-RiscV integration points, draft the simulator model and unit tests, assemble benchmark and sweep scripts, generate figures, and draft this report. The human project operator selected the RV32 model scope, Linux/WSL portability, authorship, repository destination and publication permission. In this session, AI assistance made setup and experiment bookkeeping faster but did not obviate debugging: the initial Bazel run failed toolchain discovery, an upstream compiler flag and x86 inline assembly needed compatibility patches, the first upstream test label contained no tests, and an early ad-hoc CSV check required case-normalizing Python boolean strings. We resolved those issues using actual build/test output, preserved them in the log, and checked program outputs, counter invariants and unchanged baseline instructions independently of performance claims. The assistant's cost choices are assumptions, not empirical calibrations. Report authors remain responsible for reviewing source, citations and interpretation before submission; no unperformed human validation is claimed.
+
+\section{Conclusion}
+A compact, reproducible RV32 simulator model can isolate the central benefit of direct branch chaining: repeated target transfers may avoid manager lookup when source and destination remain resident. For our four small deterministic programs, modeled improvements at eight blocks range from 12.5 to 34.4\% under FIFO with the stated costs. At two blocks, FIFO's invalidations can instead outweigh saved lookups; full flush trades that tracking expense for more frequent complete replacement. The result supports studying capacity and replacement jointly, while remaining a deliberately limited software-cache \emph{model}, not an implementation of executable SRAM back-patching or a measured hardware cache.
+
+\begin{thebibliography}{00}
+\bibitem{miller2006} J. E. Miller and A. Agarwal, ``Software-based instruction caching for embedded processors,'' in \emph{Proc. 12th Int. Conf. Architectural Support for Programming Languages and Operating Systems (ASPLOS)}, 2006, pp. 293--302, doi: 10.1145/1168857.1168894.
+\bibitem{mpactriscv} Google, ``MPACT-RiscV,'' source repository, pinned revision f221ddf1b7b7c9b12cf01a46c47e309efd871ac3. [Online]. Available: \url{https://github.com/google/mpact-riscv}.
+\bibitem{mpactsim} Google, ``Introduction to MPACT-Sim,'' developer documentation. [Online]. Available: \url{https://developers.google.com/mpact-sim/guides/intro}.
+\bibitem{bala2000} V. Bala, E. Duesterwald, and S. Banerjia, ``Dynamo: A transparent dynamic optimization system,'' in \emph{Proc. ACM SIGPLAN Conf. Programming Language Design and Implementation (PLDI)}, 2000, pp. 1--12, doi: 10.1145/349299.349303.
+\bibitem{verma2004} M. Verma, L. Wehmeyer, and P. Marwedel, ``Dynamic overlay of scratchpad memory for energy minimization,'' in \emph{Proc. 2nd IEEE/ACM/IFIP Int. Conf. Hardware/Software Codesign and System Synthesis}, 2004, pp. 104--109.
+\bibitem{prelim} A. Riaz, Y. Lai, and J. Lai, ``Benchmarking the Apple Neural Engine and evaluating software-managed instruction caching,'' ELEC 554 preliminary report, Rice University, 2026, project II.
+\end{thebibliography}
+\end{document}

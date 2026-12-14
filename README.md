@@ -12,13 +12,15 @@ Reproducible **simulator-level model** of software instruction caching using Goo
 
 ## Setup (Ubuntu Linux / Windows WSL Ubuntu)
 
-1. Clone this project: `git clone <PUBLIC_REPO_URL> && cd elec554-software-icache`. Install Ubuntu/WSL packages: `git`, `curl`, `build-essential`, `openjdk-21-jre`, `python3`, `python3-venv`, a RISC-V bare-metal cross-compiler (`gcc-riscv64-unknown-elf` and `binutils-riscv64-unknown-elf`), and optionally `texlive-latex-extra` for the report. Install Bazelisk following https://github.com/bazelbuild/bazelisk and ensure `bazel` is on PATH. The tested package versions and exact commands will be recorded in `docs/project-log.md` after bootstrap.
+1. Clone this project: `git clone https://github.com/JaredLai/elec554-software-icache.git && cd elec554-software-icache`. Install Ubuntu/WSL packages: `git`, `curl`, `build-essential`, `openjdk-21-jre`, `python3`, `python3-venv`, a RISC-V bare-metal cross-compiler (`gcc-riscv64-unknown-elf` and `binutils-riscv64-unknown-elf`), and optionally `texlive-latex-extra` for the report. Install Bazelisk following https://github.com/bazelbuild/bazelisk and ensure `bazel` is on PATH. The tested package versions and exact commands will be recorded in `docs/project-log.md` after bootstrap.
 2. Create a local Python virtual environment: `python3 -m venv .venv` then `source .venv/bin/activate`. Install `python3-venv` if `ensurepip` is missing. (On this host, the venv was created with `--without-pip` and pip was installed into its site-packages; no system packages were changed.) Use `python -m pip install -r preprocessing/requirements.txt` (resolved versions recorded in `preprocessing/requirements-lock.txt`).
-3. Follow `simulator/README.md` to fetch the pinned upstream simulator and apply tracked patches. Then run the four benchmark and experiment commands documented below when implemented. All build commands should be invoked inside WSL/Linux, not Windows PowerShell.
+3. Fetch/build the pinned upstream and apply tracked patches: `bash simulator/bootstrap.sh` (requires `bazel` on PATH; see `simulator/README.md`). Build/check benchmarks with `bash benchmarks/build.sh`, then run `.venv/bin/python preprocessing/run_sweep.py --out results/raw/sweep-<NEW-ID>` and `.venv/bin/python preprocessing/plot_results.py results/raw/sweep-<NEW-ID>/summary.csv --figures results/figures`. A new raw directory must be chosen; the runner will not overwrite earlier data. All build commands should be invoked inside WSL/Linux, not Windows PowerShell.
 
-## Commands and expected outcomes (to be filled/verified during implementation)
-- Simulator bootstrap/build/test: see `simulator/README.md`.
-- Benchmark build and single-run checks: `bash benchmarks/build.sh`; see `benchmarks/README.md`.
-- Experiment grid and figures: `python preprocessing/run_sweep.py --out results/raw/sweep-<NEW-ID>` then `python preprocessing/plot_results.py results/raw/sweep-<NEW-ID>/summary.csv`; see `preprocessing/README.md`.
-- Report build: see `report/README.md` when available.
-- Published GitHub URL: `<PUBLIC_REPO_URL>` (fill and verify before submission).
+## Tests and outputs
+- Simulator: `bash simulator/bootstrap.sh`; then `(cd simulator/mpact-riscv && CC=/usr/bin/gcc bazel test --repo_env=CC=/usr/bin/gcc //riscv/test:riscv_top_test //riscv/test:riscv32_decoder_test //riscv/test:riscv_i_instructions_test)` (3 expected passes).
+- Cache-model unit test: `g++ -std=c++17 -I simulator/mpact-riscv simulator/tests/software_icache_test.cc -o /tmp/software_icache_test && /tmp/software_icache_test`.
+- Benchmark build: `bash benchmarks/build.sh` (the executable name may be `riscv64-unknown-elf-gcc` even for RV32; see `benchmarks/README.md`).
+- Sweep: `.venv/bin/python preprocessing/run_sweep.py --out results/raw/sweep-<NEW-ID>` (96 PASS cases, `summary.csv`, per-case counter exports); see `preprocessing/README.md`.
+- Plots: `.venv/bin/python preprocessing/plot_results.py results/raw/sweep-<NEW-ID>/summary.csv --figures results/figures` (four PDFs and PNGs).
+- Report: `(cd report && pdflatex -interaction=nonstopmode -halt-on-error main.tex && pdflatex -interaction=nonstopmode -halt-on-error main.tex)`; `pdfinfo report/main.pdf` (at least five pages). See `report/README.md`.
+- Project/reproducibility link: https://github.com/JaredLai/elec554-software-icache (verify after publication).
