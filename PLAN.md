@@ -14,7 +14,7 @@ implementation or report claims.
   Two additional executable fixtures pass. Explicit fetch-provenance traces and
   automatic runtime-counter export remain open.
 - P3: direct exit patching/chaining and FIFO/flush unchaining pending.
-- P4: matched comparison matrix, reproducibility checks and new IEEE report pending.
+- P4: full matched optimization matrix and fresh-environment reproducibility checks pending. A five-page IEEE report now documents the current prototype/results and explicitly states remaining gaps.
 
 ## Requirements to preserve
 Linux/Windows WSL, pinned MPACT-RiscV, reproducible scripts, compact tracked

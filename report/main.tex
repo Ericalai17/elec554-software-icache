@@ -1,0 +1,199 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{url}
+\urlstyle{same}
+\begin{document}
+
+\title{Executing Relocated RV32 Instructions with a Resident Software Cache}
+\author{
+\IEEEauthorblockN{Ayaan Riaz}
+\IEEEauthorblockA{Rice University\\Houston, Texas, USA\\akr6@rice.edu; Net ID: akr6}
+\and
+\IEEEauthorblockN{YinChuan Lai}
+\IEEEauthorblockA{Rice University\\Houston, Texas, USA\\yl505@rice.edu; Net ID: yl505}
+\and
+\IEEEauthorblockN{Jared Lai}
+\IEEEauthorblockA{Rice University\\Houston, Texas, USA\\jl668@rice.edu; Net ID: jl668}}
+\maketitle
+
+\begin{abstract}
+Software instruction caching can make a directly addressed scratchpad easier to use, but its correctness depends on executing relocated instructions rather than merely accounting for cache residency. This project implements a restricted post-link RV32IM ELF transformer and a resident machine-mode FIFO loader on MPACT-RiscV. The transformer emits eight-word instruction images, rewrites control-flow exits into distinct traps, preserves virtual return addresses, and retains initialized data at their original addresses. A register-preserving dispatcher copies selected images into executable slots and synchronizes instruction decoding before resuming execution. Four deterministic workloads pass in twelve transformed configurations with one, two, or eight slots; four original-ELF controls also pass. Ten automated tests exercise emitted instruction words, preserved data, register state, and invalid indirect-target rejection. Native executed instruction counts expand by approximately 44 to 62 times over the original programs, demonstrating that this trap-heavy correctness prototype is not yet a competitive optimized cache. Direct chaining, fetch-region provenance, automatic runtime-counter export, interrupt support, and hardware memory-latency evaluation remain unimplemented. The results establish executable behavior on the supported workloads, not equivalence to a complete software-cache system or hardware timing and energy benefits.
+\end{abstract}
+\begin{IEEEkeywords}
+RISC-V, instruction cache, scratchpad memory, binary rewriting, runtime systems
+\end{IEEEkeywords}
+
+\section{Introduction}
+Embedded processors sometimes expose directly addressed instruction memories instead of transparent instruction caches. Such memories avoid some hardware tag and control machinery, but software must arrange which instructions are resident when control transfers. A program larger than the available instruction storage therefore requires either application-specific overlays or a runtime mechanism that loads code as execution proceeds. Correctness is already difficult before performance is considered: moving a branch changes its program-counter-relative meaning, return addresses may point to evicted storage, and an interpreter or simulator may retain decoded instructions after their bytes have changed.
+
+Miller and Agarwal presented a preprocessor and runtime that automatically manage an instruction SRAM as a software cache~\cite{miller}. Their implementation targets the Raw processor and includes optimizations such as chaining to avoid repeated runtime lookup. This project investigates an executable RISC-V adaptation of the underlying preprocessing and block-loading mechanism. The goal at this checkpoint is a working transformation and resident dispatcher with explicit correctness boundaries, rather than a claim to reproduce the original paper's performance.
+
+Three questions guide the implementation. First, can a restricted linked RV32 program be converted into relocatable fixed-size blocks while preserving control flow and ordinary data references? Second, can an actual RV32 runtime copy those blocks, replace them in a one-slot cache, and preserve application register state across dispatch? Third, what native instruction overhead does this deliberately simple implementation introduce? We answer these questions using generated machine-code images, executable tests, and a matched workload/capacity matrix. We do not answer whether an optimized implementation beats a hardware cache.
+
+The main contributions are an offline RV32IM transformer, a resident machine-mode trap dispatcher with FIFO replacement, a retirement-safe simulator instruction-coherence patch, and reproducible reference results. All reported workload executions use real transformed instructions and an executing RV32 manager. The project repository is \url{https://github.com/JaredLai/elec554-software-icache}. The changes described here are local commits pending publication approval; a remote clone may not yet contain this exact implementation or report.
+
+\section{Background and Scope}
+\subsection{Relationship to software instruction caching}
+The original system splits and pads basic blocks, rewrites transfers, and supplies destinations that a runtime uses to select code~\cite{miller}. Its virtual addresses identify original program locations; physical addresses identify locations in the instruction SRAM. We use the same distinction, without implying a conventional virtual-memory page table. A virtual return address is an original instruction address, whereas the actual next fetch after dispatch uses an installed slot address.
+
+There are important departures from the paper. Our input is a \emph{linked ELF executable}, not pre-link relocatable objects. Resolved references may therefore lack relocation records, making hidden address dependencies harder to recognize. Our runtime uses machine-mode \texttt{ebreak} traps instead of an optimized entry sequence. Every transformed block exit dispatches; no direct exit patching or chaining is implemented. Only FIFO replacement is measured, with no flush-policy comparison. Interrupts, arbitrary application CSR use, nested traps, and dynamic code generation are outside the supported execution model.
+
+These departures constrain interpretation. Miller and Agarwal's reported near-hardware-cache performance depends on a broader implementation and optimizations absent here. Their figures cannot be transferred to this prototype. In particular, the paper's FIFO chain-creation bookkeeping discussion does not establish a constant eviction penalty for our runtime. We instead report instructions actually executed by the simulator, including the manager's instructions.
+
+\subsection{Execution platform}
+We use Google's MPACT-RiscV RV32 simulator and its MPACT-Sim infrastructure~\cite{mpact,mpactsim}. Upstream is pinned to commit \texttt{f221ddf1b7b7}; its full identifier, Bazel dependency lock, and required patches are recorded in the repository. The selected upstream requests Bazel 8.6.0 and MPACT-Sim 1.0.3. The reference capture used RISC-V bare-metal GCC 14.2.0 and Python 3.13.3. GCC compatibility patches affect upstream floating-point build settings and assembly constraints; the workloads exercise integer RV32IM, not floating-point conformance.
+
+MPACT supplies instruction execution, ELF loading, machine traps, a decoded-instruction cache, and native text-protobuf statistics. We leave its optional hardware instruction-cache model unset. The address regions called SRAM and backing storage in this report are software roles in flat simulated memory; they do not have independently calibrated access latencies or enforced execute permissions. Equal native cycle and instruction counts in the captured runs must not be interpreted as measured hardware memory behavior.
+
+\section{Offline Transformation}
+\subsection{Input validation and block construction}
+The transformer accepts little-endian ELF32 \texttt{ET\_EXEC} inputs for uncompressed RV32IM with one aligned executable \texttt{.text} section. It decodes supported words, recovers leaders from symbols and static targets, and forms basic-block ranges. Fall-through locations after transfers are also leaders. Long ranges are split so every output image contains exactly eight 32-bit words, including exit sequences and NOP padding. These are transformed basic-block chunks, not merely aligned slices of the original text.
+
+The emitted artifacts are \texttt{blocks.bin}, initialized-data bytes, a destinations table, and a JSON manifest. Each block records its virtual entry, source instruction addresses, emitted words, and exit sites. Each exit is indexed by block ID and word position. The manifest also records input and image hashes and source-to-block mappings. Standalone images are not executable ELFs: a separate packager links their bytes and descriptors with the resident manager.
+
+The original benchmark texts transform into 14 blocks for fib, 20 for fsm, 20 for matmul, and 30 for qsort. Their complete block images occupy 448, 640, 640, and 960 bytes, respectively. These image sizes include rewritten instructions and padding, but exclude initialized application data, destination descriptors, residency state, and the resident manager. They must not be described as total memory footprints.
+
+\subsection{Direct, conditional, and indirect transfers}
+A direct jump without a link becomes an exit trap with a fixed target descriptor. For a call, the transformer first materializes the original virtual address of the following instruction in the architectural link register, then traps. The two-word LUI/ADDI sequence reconstructs that 32-bit value independently of the installed physical slot address. Consequently, a return can still refer to the correct original continuation after the caller's slot has been overwritten.
+
+Conditional branches retain the condition registers but branch only locally within the emitted image. The branch offset becomes eight bytes: a false condition reaches the first trap word, and a true condition skips to the second. Distinct physical trap PCs identify the taken and not-taken destinations without consuming an application register for a condition flag. Synthetic exits for split and fall-through chunks use their own trap descriptors.
+
+For an indirect exit, the descriptor records the original base register and signed immediate. At dispatch the manager computes
+\begin{equation}
+ v = (R[r_s] + \operatorname{imm}) \mathbin{\&} \mathtt{0xfffffffe},
+\end{equation}
+with 32-bit wrapping, following JALR's clearing of bit zero~\cite{riscv}. It accepts only an exact exported block entry. A source-to-block membership lookup alone would be insufficient: restarting a block when the target lies in its middle could reexecute instructions. The unsupported case in which a nonzero link register equals the JALR base register is rejected, since preloading the virtual link would destroy the target before trap dispatch.
+
+\subsection{Data and address-dependent instructions}
+Initialized allocated sections are retained byte-for-byte at their original virtual addresses. This preserves qsort's integer array and fsm's absolute-pointer switch table. Aligned data words that point into text force additional block leaders, ensuring that the switch destinations can be entered at block boundaries. BSS ranges and the original \texttt{tohost} address are recovered from the ELF during packaging. The transformed application startup establishes its original stack and global pointer.
+
+AUIPC requires special treatment because its result depends on the current PC. The supported adjacent AUIPC/ADDI address-materialization pair is converted into absolute LUI/ADDI instructions with the same 32-bit result. Standalone AUIPC, unsupported system encodings, retained relocations, unaligned targets, and unsupported transfers fail explicitly. Arbitrary relative jump-table formats or pointers hidden in unrecognized data representations cannot be safely inferred from stripped post-link code; those inputs remain unsupported rather than being claimed universally detected.
+
+\section{Resident Execution and Coherence}
+\subsection{Memory layout and lookup}
+Figure~\ref{fig:flow} summarizes the executable path. The resident manager, source images, descriptors, and two stacks begin at \texttt{0x81000000}. Evictable slots begin at \texttt{0x82000000} and are 32-byte aligned. The supported application map lies below the resident region, with explicit layout checks and separately audited original stack placement. Original executable text bytes are not installed at their original virtual addresses by the packager.
+
+\begin{figure}[t]
+\centering
+\fbox{\parbox{0.91\columnwidth}{\centering
+Linked RV32IM ELF\\$\downarrow$ offline decoding and rewriting\\
+Eight-word images + virtual destinations + original data\\$\downarrow$ packaging with resident code\\
+Runtime ELF: manager and tables $\mid$ evictable slots\\$\downarrow$ copy eight words, \texttt{fence.i}\\
+Execute installed slot $\rightarrow$ \texttt{ebreak}\\$\downarrow$ save GPRs and resolve physical \texttt{mepc}\\
+Lookup virtual target $\rightarrow$ hit or FIFO replacement\\$\downarrow$ restore GPRs, set \texttt{mepc}, \texttt{mret}\\
+Execute target slot entry}}
+\caption{Actual instruction movement and dispatch. Every exit returns to the resident manager; there are no direct inter-slot chains.}
+\label{fig:flow}
+\end{figure}
+
+On a request, a linear scan checks whether the target block is resident. A miss chooses the next FIFO slot and copies all eight words into it. The residency map is updated, the instruction stream is synchronized, and the manager returns that physical slot entry. The FIFO pointer advances only on installation. Increasing the slot count can reduce replacements, but it can also increase the executed scan work; capacity therefore does not guarantee monotonically lower total instruction count.
+
+The manager may overwrite the same slot that just trapped. This is safe for the tested model because the trap site and descriptor are resolved before copying, manager execution and stacks lie outside the slots, and application links contain virtual addresses rather than physical pointers to old slot contents. No direct chains survive eviction because none are installed. This property is useful for a one-slot correctness test, but it avoids rather than solves the stale-chain invalidation problem of an optimized implementation.
+
+\subsection{Trap-frame correctness}
+RISC-V machine-mode trap entry exposes the exception PC and cause in \texttt{mepc} and \texttt{mcause}, while \texttt{mret} returns to the selected exception PC~\cite{privileged}. The entry assembly swaps the application stack pointer with a resident trap-stack pointer through \texttt{mscratch}. It allocates a 128-byte frame and saves all integer register values; the x0 entry is explicitly zero. The original stack pointer is recovered from \texttt{mscratch}, and the temporary register used to read it is saved before reuse.
+
+The C dispatcher receives the saved register array, physical trap PC, and cause. It verifies an expected breakpoint exception within the slot range, identifies the installed block and word, and rejects a trap from a non-exit word or empty slot. The selected destination is resolved before installing the next block. Assembly sets \texttt{mepc} to the returned slot entry, restores registers, restores the application stack pointer last, and executes \texttt{mret}. The manager's own C calls must not leak their link-register values into application state.
+
+This is integer-register preservation for a restricted trap model, not a general-purpose operating-system context switch. Application exceptions, asynchronous interrupts, nested traps, and arbitrary privilege/CSR state transitions are not supported. The caller must not infer that the saved GPR frame alone makes such execution safe.
+
+\subsection{Instruction-stream synchronization}
+Copying bytes is insufficient if previously decoded words remain cached. The pinned simulator's \texttt{FenceI} implementation was a no-op. We add a pending-fence state bit and consume it in the top-level execution paths after the fence instruction retires. Only then is the decoded-instruction cache invalidated, before the next instruction fetch. Invalidation inside the fence semantic function could release the very decoded object currently executing.
+
+The runtime issues a real \texttt{fence.i} with a compiler memory barrier after installation. The architectural role of this instruction is to synchronize instruction fetch with prior local stores~\cite{zifencei}; the patch supplies the corresponding decoded-cache behavior in this simulator. A self-modifying-code fixture executes an address, replaces its instruction word, fences, and executes it again. It passes; replacing the fence with a NOP fails. This paired test establishes the need and effect of the synchronization hook, not a calibrated hardware fence cost.
+
+\section{Experimental Method}
+\subsection{Workloads and controls}
+The four bare-metal workloads use fixed inputs and no libc or input files. Matmul multiplies small matrices and checks 4200. Qsort sorts a fixed 24-element permutation and checks a rolling hash of 1,352,992,780. Fib makes six recursive fib(12) calls and checks 864. Fsm performs 120 transitions across eight states and checks 2,682,535,683. Together they exercise loops, recursion, returns, initialized arrays, and a compiler-generated absolute-pointer jump table; they do not constitute a broad embedded benchmark suite.
+
+Each application compares its computed checksum with its expected constant and reports success through \texttt{tohost}. For each transformed case, the packager builds a new ELF and the simulator runs it with \texttt{--exit\_on\_tohost}. The matrix comprises four workloads at one, two, and eight slots, corresponding to 32, 64, and 256 bytes of evictable instruction storage. Four additional controls execute the original ELFs. Resident code, tables and stacks are additional storage and are not included in these slot budgets.
+
+We require an exit status of zero, PASS on either output stream, and a native statistics file. The evidence recorder stores build commands, compiler/source/image hashes, simulator output, exit status, maps and text-protobuf counters in a new directory. An initial recorder incorrectly checked PASS only on stdout, whereas this simulator prints it on stderr; a corrected fresh capture is the reference, and the earlier capture was preserved rather than overwritten.
+
+\subsection{Tests and reproducibility boundaries}
+Eight transformer tests check exact emitted branch/trap positions, virtual link reconstruction, accepted address rebasing, initialized data retention, CLI outputs, benchmark transformation, and unsupported-input rejection. Two executing integration tests check capacity-one return/register preservation and rejection of an indirect target inside a block. These ten tests pass with the required compiler and simulator installed; skips on missing tools are not successful runtime verification.
+
+The authoritative compact reference is \path{results/reference/runtime/summary.csv}; associated version metadata contain capture-time tool and per-case source hashes. The capture occurred while implementation changes were uncommitted, so its base HEAD is not a complete source identifier. Later cleanup and naming changes did not silently relabel those hashes. A rebuilt simulator without obsolete accounting hooks reran the sixteen cases; a subsequent source audit rerun also matched every reference instruction/cycle pair.
+
+These regression matches do not constitute a controlled identical-build variance study. With the same binaries, configuration and inputs, simulator counters are expected to be deterministic. Host elapsed time, timestamps, absolute paths and regenerated ELF metadata can vary. GCC temporary-object symbol names may change whole-file hashes without changing loaded bytes; a retained load-image fingerprint utility separates executable-image comparison from symbol metadata.
+
+\section{Results and Interpretation}
+\begin{table}[t]
+\caption{Native executed instruction counts (all runs PASS). Counts include the resident manager.}
+\label{tab:instructions}
+\centering\scriptsize
+\begin{tabular}{lrrrr}
+\hline
+Workload & Original & 1 slot & 2 slots & 8 slots \\
+\hline
+fib & 39,094 & 2,006,438 & 1,790,532 & 1,702,926 \\
+fsm & 2,258 & 135,838 & 138,989 & 122,726 \\
+matmul & 744 & 41,992 & 35,547 & 35,967 \\
+qsort & 2,016 & 101,935 & 103,889 & 117,271 \\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}[t]
+\caption{Instruction expansion relative to each original ELF, $I_{\mathrm{runtime}}/I_{\mathrm{original}}$. These are not hardware slowdowns.}
+\label{tab:ratios}
+\centering\small
+\begin{tabular}{lrrr}
+\hline
+Workload & 1 slot & 2 slots & 8 slots \\
+\hline
+fib & 51.32 & 45.80 & 43.56 \\
+fsm & 60.16 & 61.55 & 54.35 \\
+matmul & 56.44 & 47.78 & 48.34 \\
+qsort & 50.56 & 51.53 & 58.17 \\
+\hline
+\end{tabular}
+\end{table}
+All twelve transformed configurations and four controls pass. Table~\ref{tab:instructions} reports native instruction counts, not inferred cache costs. The original counts range from 744 for matmul to 39,094 for fib; transformed counts range from 35,547 to 2,006,438. The simulator reports the same numerical value for native cycles as instructions in these runs, so a separate cycle table would repeat the data without adding memory-timing information.
+
+We define the instruction expansion as
+\begin{equation}
+ E_{b,c} = I_{b,c}/I_{b,\mathrm{original}},
+\end{equation}
+where $b$ is the workload and $c$ the slot count. Table~\ref{tab:ratios} shows approximately 43.56--61.55 times as many instructions. This is not a small overhead hidden by cache reuse: full register save/restore, trap entry/return, descriptor validation, linear search and occasional copying dominate these small applications. The original control does not pay modeled external instruction-fetch latency, so these ratios cannot establish a hardware slowdown or scratchpad break-even point.
+
+Fib improves from 2,006,438 instructions with one slot to 1,702,926 with eight, a 15.13\% reduction within transformed execution. Fsm improves from 135,838 to 122,726, but its two-slot case is worse than its one-slot case. Matmul is lowest at two slots, not eight. Qsort increases from 101,935 to 117,271 between one and eight slots. These observations are consistent with competing replacement and lookup costs, but the existing data do not isolate their contributions.
+
+In particular, the manager's hit, load, eviction and dispatch counters are resident symbols, not automatically exported in the captured protos. We therefore cannot attribute qsort's increase to a measured change in miss rate, nor claim that a specific number of instructions was saved by fewer copies. Native instruction counting also captures capacity-dependent compiler code generation and control paths. A stronger causal analysis needs exported counters or categorized execution traces, not just plausible explanations.
+
+No direct-chaining speedup, flush-versus-FIFO comparison, energy saving or hardware-cache parity is measured. The principal positive result is functional: the supported programs survive relocated control flow, real instruction replacement, virtual returns and indirect jump-table dispatch even with only one slot. The principal performance result is equally clear: trapping at every exit is expensive and must not be presented as the optimized system of the original paper.
+
+\section{Limitations and Next Experiments}
+\subsection{Execution provenance and protection}
+The packager omits original executable text from its original address range, and static inspection shows that dispatch returns slot entries. Successful output and those layout checks are useful evidence, but they are not a complete trace of instruction-fetch provenance. The simulated memory does not enforce an instruction-only SRAM, and the linker warns about a read/write/execute LOAD segment. We have not installed a fetch-region monitor that rejects every unintended backing-storage fetch. The report therefore does not claim complete proof that all application fetches stayed inside designated slots.
+
+A next verification step is region-tagged fetch logging with checks for manager and slot regions, plus block-entry/exit records tied to residency generations. This should include deliberate violations and evictions that reuse the same physical address. The trace must identify whether an instruction belongs to the application or manager rather than simply classifying all execution at one address as useful application work.
+
+\subsection{Coverage and optimization}
+A linked executable is a restricted preprocessing input. More general code may hide relative code pointers, PC-sensitive instructions, self-reference, unsupported relocations, or targets not represented as leaders. Four deterministic applications cannot demonstrate support for arbitrary compiler output. Additional tests should cover wraparound arithmetic, alternative link registers, more indirect addressing forms, negative immediates and malformed ELFs. Failures should remain explicit instead of relaxing rejection merely to increase coverage.
+
+Direct chaining would replace eligible exit traps with physical transfers while preserving virtual link semantics. Unlike the current all-trap design, it requires restoring or invalidating every incoming link before a target slot is overwritten. Same-slot transfers, source eviction while loading a target, and taken/not-taken sites need dedicated tests. Only after establishing these invariants should a flush policy and a matched chained/unchained matrix be reported. An optimized lookup or precomputed resident-location map may also be necessary before comparing capacity effects.
+
+The present 32--256-byte slot budgets omit the resident runtime, backing images, dense per-word exit records and two 4-KiB stacks. Any embedded feasibility study must account for all these allocations, not only the evictable instructions. Likewise, meaningful timing requires declared memory latencies, fence and trap behavior, and a suitable hardware-cache baseline. The original paper's energy discussion cannot substitute for an energy model for this different target.
+
+\section{Artifact Availability and AI Assistance}
+The repository contains pinned simulator setup, tracked patches, benchmark sources, transformer and runtime, tests, and compact reference results. Full generated binaries, maps, protos and logs are intentionally local and ignored by Git; a clean clone regenerates them using the evidence runner. The Linux/WSL instructions distinguish an ordinary compiler on PATH from the recorder's current local \texttt{.tools} compiler expectation. This portability limitation should be fixed or reproduced explicitly, not concealed by claiming a fully independent environment test.
+
+Report tables are ordinary LaTeX tables transcribed from the tracked CSV; ratios are calculated from the recorded native instruction counts. The PDF uses the supplied IEEEtran class and can be rebuilt with two pdfLaTeX passes. The append-only project log records commands, source changes, failed attempts, decisions and validation.
+
+AI coding assistants contributed to paper inspection, planning, binary-rewriter and runtime implementation, tests, evidence recording, cleanup, and this report's prose and result checks. A separate Pi agent under Herdr independently reran the workload matrix and reviewed trap-frame and destination semantics. This separation helped catch evidence-classification mistakes and identify unsupported claims, but it is not an independent human replication or a formal correctness proof. Main-agent checks included executable tests, source/binary audits, counter comparisons and report rendering. Authors remain responsible for reviewing the implementation, citations, measurements and scientific conclusions; publication approval has not been inferred from local commits.
+
+\section{Conclusion}
+A restricted linked RV32IM program can be transformed into fixed-size executable images and run through a resident FIFO instruction loader while preserving tested checksums, virtual returns and initialized data. Twelve transformed cases and four original controls pass, including one-slot configurations that repeatedly replace executing code storage. Ten tests and a paired instruction-coherence fixture provide additional targeted evidence. The native instruction expansion is large, roughly 44--62 times the original programs, and the current data do not measure hardware memory benefits. The implementation is therefore a correctness-oriented executable foundation, not a completed reproduction of an optimized software instruction cache. Fetch-provenance instrumentation, runtime-counter export, robust direct-chain invalidation and broader workload coverage are the necessary next steps.
+
+\begin{thebibliography}{00}
+\bibitem{miller} J. E. Miller and A. Agarwal, ``Software-based instruction caching for embedded processors,'' in \emph{Proc. 12th Int. Conf. Architectural Support for Programming Languages and Operating Systems (ASPLOS)}, 2006, pp. 293--302. [Online]. Available: \url{https://groups.csail.mit.edu/cag/raw/documents/Miller-ASPLOS-2006.pdf}
+\bibitem{mpact} Google, ``MPACT RISC-V,'' source repository, commit f221ddf1b7b7c9b12cf01a46c47e309efd871ac3. [Online]. Available: \url{https://github.com/google/mpact-riscv}
+\bibitem{mpactsim} Google, ``MPACT-Sim,'' simulation framework. [Online]. Available: \url{https://github.com/google/mpact-sim}
+\bibitem{riscv} RISC-V International, \emph{The RISC-V Instruction Set Manual, Volume I: Unprivileged Architecture}, RV32I control-transfer instructions. [Online]. Available: \url{https://docs.riscv.org/reference/isa/unpriv/rv32.html}
+\bibitem{privileged} RISC-V International, \emph{The RISC-V Instruction Set Manual, Volume II: Privileged Architecture}, machine-level ISA. [Online]. Available: \url{https://docs.riscv.org/reference/isa/priv/machine.html}
+\bibitem{zifencei} RISC-V International, ``Zifencei extension for instruction-fetch fence.'' [Online]. Available: \url{https://docs.riscv.org/reference/isa/unpriv/zifencei.html}
+\end{thebibliography}
+\end{document}

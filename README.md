@@ -3,7 +3,7 @@
 Post-link RV32 ELF preprocessing with a resident FIFO runtime on Google's
 MPACT-RiscV. Transformed instructions are copied into SRAM slots and executed.
 All four benchmarks pass at capacities 1, 2 and 8; direct chaining, explicit
-fetch-provenance tracing and the final report remain pending.
+fetch-provenance tracing and the full optimization study remain pending.
 
 The superseded Phase I metadata-only model, results and report have been removed.
 Its history remains in Git and the append-only `docs/project-log.md`.
@@ -16,7 +16,7 @@ Its history remains in Git and the append-only `docs/project-log.md`.
 - `results/reference/runtime/`: compact outcomes, native counters and tool/source versions.
 - `results/raw/runtime-*/`: local ignored generated binaries, protos and logs.
 - `plans/riscv-binary-preprocessing.md`: current implementation checkpoints.
-- `report/`: supplied IEEE template; replacement project report not yet written.
+- `report/`: current five-page IEEE report (`main.tex`/`main.pdf`) and supplied template.
 
 ## Setup (Ubuntu Linux / Windows WSL Ubuntu)
 
