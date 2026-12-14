@@ -14,7 +14,7 @@ Historical log entries describe that old work, not the current mechanism.
 1. Follow root setup instructions; build benchmarks and the patched simulator.
 2. Run `python3 -m unittest discover -s preprocessing/tests -v` (10 tests when
    required compiler/simulator tools are installed).
-3. Run `python3 preprocessing/run_runtime_p2.py --out results/raw/runtime-p2-NEW-ID`.
+3. Run `python3 preprocessing/run_runtime.py --out results/raw/runtime-NEW-ID`.
    Never overwrite an earlier local capture. The runner currently requires the
    local `.tools` GCC installation.
 4. Require PASS on stdout or stderr, exit 0 and a native `.proto` for each case.
@@ -33,7 +33,7 @@ include metadata; `preprocessing/elf_fingerprint.py` remains a shared utility fo
 comparing entry point and ordered loadable segments independently of symbols.
 
 ## Evidence and limits
-Tracked `results/reference/runtime-p2/` contains compact outcomes, ELF hashes,
+Tracked `results/reference/runtime/` contains compact outcomes, ELF hashes,
 native counter values and capture-time tool/source versions. Full generated ELFs,
 images, maps, invocations, protos and logs are local ignored captures. The initial
 capture classified PASS-on-stderr incorrectly; the corrected reference is from

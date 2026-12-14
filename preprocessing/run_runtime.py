@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P2 evidence capture: independent ELF execution, never Phase I observer flags.
+"""Execute packaged RV32 ELFs and capture native simulator counters.
 
 Creates one immutable run root; each case has its own ELF, build provenance,
 stdout/stderr/exit files and simulator proto. Fails the aggregate on any error.
@@ -46,7 +46,7 @@ def execute(cmd, folder, label, limit):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--out', type=Path, default=ROOT / 'results/raw' /
-                   ('runtime-p2-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')))
+                   ('runtime-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')))
     args = p.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)

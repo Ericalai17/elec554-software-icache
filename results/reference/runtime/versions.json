@@ -5,7 +5,7 @@
   "gcc": "riscv64-unknown-elf-gcc (14.2.0+19) 14.2.0",
   "git_head": "4854c003b98e37303c11ff01b9713b012ba7cd37",
   "capture_script_sha256": "f98cb861c430f846e7cd51b260adcf1ef4a01721beb265d617b48e80abf5008f",
-  "source_capture": "results/raw/runtime-p2-20261214T195607Z (local, ignored)",
+  "source_capture": "Original local capture directory is recorded in README.md; raw files are ignored.",
   "git_head_note": "Base HEAD at capture time; implementation was uncommitted. Source hashes below identify captured code; later local commits were reorganized to exclude raw artifacts.",
   "source_sha256_variants": {
     "runtime/entry.S": [

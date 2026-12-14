@@ -1,4 +1,4 @@
-"""Execute real packaged RV32 code; a manifest-only implementation cannot pass.
+"""Execute packaged RV32 code and verify register preservation and target checks.
 
 These tests require the repository's simulator and a RISC-V GCC. Missing tools
 are reported as skips, not as successful runtime validation.

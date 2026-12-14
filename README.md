@@ -13,8 +13,8 @@ Its history remains in Git and the append-only `docs/project-log.md`.
 - `runtime/`: resident RV32 loader, trap dispatcher and register-preserving entry.
 - `simulator/`: pinned upstream bootstrap, compiler compatibility and `fence.i` patches.
 - `benchmarks/`: four deterministic RV32IM workloads, startup and linker script.
-- `results/reference/runtime-p2/`: compact outcomes, native counters and tool/source versions.
-- `results/raw/runtime-p2-*/`: local ignored generated binaries, protos and logs.
+- `results/reference/runtime/`: compact outcomes, native counters and tool/source versions.
+- `results/raw/runtime-*/`: local ignored generated binaries, protos and logs.
 - `plans/riscv-binary-preprocessing.md`: current implementation checkpoints.
 - `report/`: supplied IEEE template; replacement project report not yet written.
 
@@ -46,9 +46,9 @@ checkout aside and bootstrap a clean one; do not apply current patches over it.
 
 - Ten tests cover transformed bytes/CFG and real runtime execution. Missing
   simulator/compiler dependencies cause runtime tests to skip, not prove success.
-- `python3 preprocessing/run_runtime_p2.py --out results/raw/runtime-p2-NEW-ID`
+- `python3 preprocessing/run_runtime.py --out results/raw/runtime-NEW-ID`
   captures four workloads × capacities 1/2/8 and four original-ELF controls.
-- Tracked reference: `results/reference/runtime-p2/` (16 PASS). Full artifacts
+- Tracked reference: `results/reference/runtime/` (16 PASS). Full artifacts
   remain local and ignored; timestamps, paths and rebuilt ELF hashes may differ.
 - Native instruction/cycle counts include manager overhead and are **not hardware
   SRAM/DRAM latency measurements**. Repeated-identical-run variance has not yet

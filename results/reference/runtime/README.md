@@ -1,4 +1,4 @@
-# Compact P2 reference results
+# Compact runtime reference results
 
 Tracked reference from the local `runtime-p2-20261214T195607Z` capture:
 - `summary.csv`: 12 transformed FIFO runs (four workloads × capacities 1/2/8),
@@ -18,7 +18,7 @@ Build the benchmarks and patched simulator using the root setup instructions, th
 
 ```sh
 python3 -m unittest discover -s preprocessing/tests -v
-python3 preprocessing/run_runtime_p2.py --out results/raw/runtime-p2-NEW-ID
+python3 preprocessing/run_runtime.py --out results/raw/runtime-NEW-ID
 ```
 
 The runner currently expects GCC under `.tools/usr/bin/` and the built simulator

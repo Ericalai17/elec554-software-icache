@@ -19,9 +19,9 @@ RV32IM workloads do not validate edge-case FP equivalence with Clang.
 Phase I observer patch. Its numbering is retained for historical references.
 The observer, model flags, sidecar output and model tests have been removed.
 
-If an existing ignored checkout still contains `software_icache_observer_`, move
-it aside and bootstrap a clean checkout. Bootstrap rejects such stale checkouts
-rather than silently keeping the removed model or discarding local changes.
+When reusing an old modified checkout, move it aside and bootstrap a clean
+checkout. Bootstrap checks patch application but does not discard or reconcile
+unrelated local changes.
 
 Upstream `FenceI` was a no-op. The coherence patch records a pending fence and
 invalidates decoded instructions **after retirement**, before the next fetch.
@@ -46,4 +46,4 @@ address again: PASS is required. Replacing `fence.i` with `nop` is a negative
 control and must fail. Compile/run `simulator/tests/ebreak_trap_dispatch.S` with
 the same ISA flags to verify machine-mode trap/`mret` behavior. See
 `runtime/README.md` for transformed execution and the Python integration tests.
-Generated runtime captures belong in ignored `results/raw/runtime-p2-*/` paths.
+Generated runtime captures belong in ignored `results/raw/runtime-*/` paths.

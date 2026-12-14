@@ -16,5 +16,5 @@ __pycache__/
 .venv/
 .tools/
 # Executable-runtime captures are local reproducible artifacts; commit compact
-# references instead. Superseded Phase I artifacts have been removed.
-results/raw/runtime-p2-*/
+# references instead.
+results/raw/runtime-*/

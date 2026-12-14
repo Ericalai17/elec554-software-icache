@@ -24,10 +24,10 @@ See [`runtime/README.md`](../runtime/README.md) for the memory layout, trap/regi
 invariants, dependencies and limits. P1 output alone remains non-executable;
 P2 is executable but does **not** implement direct chaining yet.
 
-`python3 preprocessing/run_runtime_p2.py` captures a new immutable directory with
+`python3 preprocessing/run_runtime.py` captures a new immutable directory with
 four workloads × capacities 1, 2, 8, plus four original-ELF baseline controls.
 The runner requires the local `.tools` GCC setup and a built patched simulator.
 Compact reference outcomes/counters and tool/source versions are tracked in
-`results/reference/runtime-p2/`. Full runtime captures stay local and ignored.
+`results/reference/runtime/`. Full runtime captures stay local and ignored.
 The old metadata-only sweep, plotter, dependency files and results were removed;
 current Python tools use only the standard library.

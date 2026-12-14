@@ -1,6 +1,6 @@
 /* Resident RV32 machine-mode manager. Application registers live in the trap
  * frame, not in C locals: compiled manager code may freely use the normal ABI.
- * P2 deliberately traps on every exit; direct chaining is a later checkpoint. */
+ * Each transformed exit traps into this manager to resolve its next block. */
 #include <stdint.h>
 #include "image.h"
 
@@ -9,7 +9,7 @@ extern volatile uint32_t tohost;
 #define EMPTY UINT32_MAX
 static uint32_t resident[CACHE_CAPACITY];
 static uint32_t fifo_next;
-/* These are real executed-manager counters, not the Phase I timing model. */
+/* Diagnostic counters reflect operations actually executed by this manager. */
 volatile uint32_t runtime_dispatches, runtime_hits, runtime_loads, runtime_evictions;
 volatile uint32_t runtime_failure;
 

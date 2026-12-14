@@ -1,8 +1,4 @@
-"""Integration checks compile actual post-link RV32IM ELFs, not trace fixtures.
-
-Inspect exact emitted words/site addresses: a CFG-only observer could satisfy
-block counts but could not pass these byte-level trap/link/branch assertions.
-"""
+"""Compile RV32IM fixtures and verify rewritten words, exits and virtual links."""
 import json
 import os
 from pathlib import Path

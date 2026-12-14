@@ -18,8 +18,8 @@ Choose a **new output directory**; the builder refuses to replace prior artifact
 then `.tools/usr/bin/riscv64-unknown-elf-gcc`, is used. Capacity is 1–1024 slots.
 Generated sources/linker script, `blocks.bin`, `data.bin`, destination/manifest
 JSON, ELF/map and `build.json` (command, hashes, compiler version) are retained
-locally. Captures under `results/raw/runtime-p2-*/` are ignored; only compact
-reference summaries and tool/source versions under `results/reference/runtime-p2/`
+locally. Captures under `results/raw/runtime-*/` are ignored; only compact
+reference summaries and tool/source versions under `results/reference/runtime/`
 are tracked in Git.
 An interrupted build leaves its directory for diagnosis rather than overwriting it.
 

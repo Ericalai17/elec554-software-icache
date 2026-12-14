@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package P1 transformed slots with the resident P2 FIFO manager into an ELF.
+"""Package transformed instruction slots and a resident FIFO manager into an ELF.
 
 Original data/BSS keep their VMAs, but original executable .text is NOT copied.
 The fixed prototype layout is intentionally bounded and rejects overlap rather
@@ -22,7 +22,7 @@ CACHE = 0x82000000
 
 
 def original_layout(path):
-    """Read NOBITS ranges and the tohost symbol not present in the P1 schema."""
+    """Read original NOBITS ranges and the tohost symbol from the ELF."""
     raw = path.read_bytes()
     shoff = struct.unpack_from('<I', raw, 32)[0]
     count = struct.unpack_from('<H', raw, 48)[0]
@@ -69,7 +69,7 @@ def build(elf, out, capacity, cc):
                 indirect, e.get('rs1', 0), e.get('imm', 0) & 0xffffffff,
                 e.get('target_block_id', 0))
         rows.append('{' + ','.join(cells) + '}')
-    header = f'''/* Generated from audited P1 images; do not edit by hand. */
+    header = f'''/* Generated instruction images and per-word exit descriptors. */
 #define CACHE_CAPACITY {capacity}
 #define BLOCK_COUNT {manifest['block_count']}
 #define ENTRY_BLOCK {manifest['entry_block_id']}
